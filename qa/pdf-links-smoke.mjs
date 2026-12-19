@@ -99,3 +99,57 @@ test('actual reader: named/explicit destinations, external tab, drag selection, 
  await page.waitForFunction(()=>document.querySelector('#number').value==='2');
  assert.deepEqual(errors,[]);
 });
+
+test('archive highlights, first change, latest versus older proof and inline controls',{timeout:45000},async t=>{
+ const f=await fixture(t,{worker,browserOwner:true});
+ const {project}=await ok(f.json('/api/projects',{title:'Synthetic archive'})),base='/api/projects/'+project.id;
+ await ok(f.req(base+'/file?path=main.tex',{method:'PUT',body:'Synthetic source',headers:{'If-None-Match':'*'}}));
+ await ok(f.req(base,{method:'PATCH',body:JSON.stringify({main:'main.tex'})}));
+ const batch=crypto.randomUUID(),noteId=crypto.randomUUID();
+ async function publish(extra={}){
+  const {project:current}=await ok(f.req(base)),form=new FormData();
+  form.set('path','main.tex');form.set('sourceVersion',String(current.sourceVersion));
+  form.set('pdf',new Blob([pdf()],{type:'application/pdf'}),'synthetic.pdf');
+  form.set('meta',JSON.stringify({pages:Array(3).fill([612,792]),toc:[],figures:[],warnings:[],duration:1,passes:2,textDiffSchema:4,diff:[],...extra}));
+  return (await ok(f.req(base+'/proof',{method:'POST',body:form}))).proof;
+ }
+ const advance=()=>f.sql.prepare('UPDATE projects SET sourceVersion=sourceVersion+1 WHERE id=?').run(project.id);
+ const before=await publish();advance();
+ const result=await publish({annotationRevision:{batch,count:1},diff:[
+  {kind:'replace',old:'Named destination',new:'Named',marks:[[1,72,86,130,19,18]]},
+  {kind:'replace',old:'Explicit destination is longer',new:'Explicit',marks:[[3,72,158,160,19,18]]}
+ ]});
+ const note={id:noteId,proof:before.id,first:2,last:2,rects:[[2,72/612,86/792,130/612,19/792]],quote:'Named destination Explicit destination is longer',text:'Check both changes'};
+ f.sql.prepare("INSERT INTO annotation_batches(id,project,path,status,notes,baseProof,resultProof,created,updated) VALUES(?,?,'main.tex','applied',?,?,?,?,?)")
+  .run(batch,project.id,JSON.stringify([note]),before.id,result.id,1,1);
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true});
+ t.after(()=>browser.close());
+ const page=await browser.newPage({viewport:{width:1200,height:800}});
+ page.setDefaultTimeout(8000);
+ const click=sel=>page.locator(sel).first().click();
+ const open=()=>page.goto(f.origin+'/?project='+project.id);
+ await open();
+ await click('#page-1 .mark');
+ assert.equal(await page.locator('.change-detail-row.current-change').count(),1);
+ for(const width of [1200,950]){
+  await page.setViewportSize({width,height:800});
+  await page.waitForFunction(()=>{
+   const rect=s=>document.querySelector(s).getBoundingClientRect();
+   return rect('#stage').bottom===innerHeight&&rect('#locator').bottom<=rect('.control').top&&
+    rect('#locator').height>0&&rect('#foot').bottom<=innerHeight&&rect('#foot').top>=rect('.actions').bottom;
+  });
+ }
+ async function follow(latest){
+  await click('#tab-annotations');await click('.annot-archive summary');await click('.annot-main');
+  await page.locator('.archived-show-revision').waitFor();
+  await click('#tab-outline');await click('.archived-annotation-layer .annotation-mark');
+  await page.locator('.annot-card.selected').waitFor();
+  await click('.archived-show-revision');
+  await page.waitForFunction(()=>document.querySelector('#page-1 .mark.nav-current')&&document.querySelector('#number').value==='1');
+  assert.equal(await page.locator('.change-details[open]').count(),0);
+  assert.equal(await page.locator('#historyReader').isVisible(),!latest);
+  assert.equal(await page.locator('.latest-proof').isVisible(),!latest);
+ }
+ await follow(true);
+ advance();await publish();await open();await follow(false);
+});

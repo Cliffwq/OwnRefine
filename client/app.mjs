@@ -198,7 +198,6 @@ function paintRevisionCursor(location,index,total){
   if(which.textContent!==label)which.textContent=label;
   which.title=location?tr(location.label)+tr(', p. ')+location.rect[0]+tr('. View this change.'):tr('Use the up and down arrows to move between changes.');
   get('locator').hidden=!total;get('prevChange').disabled=get('nextChange').disabled=!total;
-  document.body.classList.toggle('withEdits',!!total);
   for(const b of stack.querySelectorAll('.mark.nav-current')){
     if(b.dataset.location!==location?.id)b.classList.remove('nav-current');
   }
@@ -227,7 +226,11 @@ function annotationMark(note,jump=false){
     const page=pages[n-1];if(!page)continue;
     let layer=layers.get(n);
     if(!layer){layer=make('div','annotation-layer'+(note.archived?' archived-annotation-layer':''));page.el.append(layer);layers.set(n,layer)}
-    const r=make('i','annotation-mark');r.setAttribute('aria-hidden','true');
+    const r=make(note.archived?'button':'i','annotation-mark');
+    if(note.archived){
+      r.type='button';r.setAttribute('aria-label',tr('Original note'));
+      r.onclick=()=>online.focusNote(note.batchId,note.id,null,()=>activeAnnotation===note);
+    }else r.setAttribute('aria-hidden','true');
     Object.assign(r.style,{left:(x*100)+'%',top:(y*100)+'%',width:(w*100)+'%',height:(h*100)+'%'});
     layer.append(r);
   }
@@ -266,7 +269,14 @@ function insertMarks(p){
     Object.assign(b.style,{left:(x/p.w*100)+'%',top:(y/p.h*100)+'%',width:(w/p.w*100)+'%',height:(h/p.h*100)+'%'});
     b.title=edit.kind==='format'?(formatName(edit.format)||tr('Formatting'))+(tr('colonSeparator'))+edit.new:[edit.old&&tr('Original: ')+edit.old,edit.new&&tr('Revised: ')+edit.new].filter(Boolean).join('\n');
     b.setAttribute('aria-label',b.title);
-    b.onclick=()=>openReview(0,id);
+    b.onclick=async e=>{
+      const batch=data.annotationRevision?.batch;
+      if(batch&&(edit.kind==='delete'||e.target.closest('.old'))){
+        const location=data.diff[0].locations.find(l=>l.id===id);
+        if(location&&await online.focusNote(batch,null,location,()=>b.isConnected)!==false)return;
+      }
+      openReview(0,id);
+    };
     if(!labelsByEdit.has(edit))labelsByEdit.set(edit,/^(delete|format)$/.test(edit.kind)?new Map():distributeOldText(edit.old,edit.marks,oldWidth));
     const part=labelsByEdit.get(edit).get(k);
     if(edit.old&&edit.kind!=='format'&&(!labelsByEdit.get(edit).size||part?.complete===false)){
@@ -815,7 +825,7 @@ document.addEventListener('touchstart',e=>{
   if(e.cancelable)e.preventDefault();hide(get('quoteTools'));return;
  }
  clearTouch();
- if(!target.closest('.sheet')||!target.closest('.textLayer,.mark,.pdf-link'))return;
+ if(!target.closest('.sheet')||!target.closest('.textLayer,.mark,.pdf-link,.annotation-mark'))return;
  document.body.classList.add('proof-touch');
  const layer=target.closest('.sheet').querySelector('.textLayer');if(!layer)return;
  const g={id:t.identifier,x:t.clientX,y:t.clientY,boxes:new WeakMap(),dx:0,dy:0,index:1,active:false,touch:true};
@@ -941,7 +951,7 @@ document.addEventListener('mousedown',e=>{
   // Leave touch, context menus, and the browser's multi-click word selection alone.
   if(e.button!==0||e.detail!==1||e.altKey||e.ctrlKey||e.metaKey||
     (proofPointerType&&proofPointerType!=='mouse')||e.sourceCapabilities?.firesTouchEvents)return;
-  const mark=e.target.closest('.mark'), link=e.target.closest('.pdf-link');
+  const mark=e.target.closest('.mark,.annotation-mark'), link=e.target.closest('.pdf-link');
   const layer=e.target.closest('.textLayer')||(mark||link)?.closest('.sheet')?.querySelector('.textLayer');
   if(!layer)return;
   const boxes=new WeakMap(), point=localCaret(layer,e.clientX,e.clientY,boxes,null,true);
@@ -970,7 +980,7 @@ document.addEventListener('mouseup',e=>{if(e.button===0)finishProofSelection(e)}
 document.addEventListener('pointercancel',finishProofSelection);
 addEventListener('blur',finishProofSelection);
 document.addEventListener('click',e=>{
-  const mark=e.target.closest('.mark'), link=e.target.closest('.pdf-link');
+  const mark=e.target.closest('.mark,.annotation-mark'), link=e.target.closest('.pdf-link');
   const dragged=suppressMarkClick;suppressMarkClick=false;
   if((mark||link)&&dragged||link&&e.detail!==0&&(e.shiftKey||touchDOMRange()||!getSelection().isCollapsed)){
     e.preventDefault();e.stopImmediatePropagation();return;

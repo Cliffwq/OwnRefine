@@ -1,3 +1,4 @@
+import {annotationLocation} from './revision-navigation.mjs';
 import {counted,tr,locale,english,localError} from './i18n.mjs';
 const by=id=>document.getElementById(id);
 const create=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
@@ -182,7 +183,34 @@ export function createAnnotations({reader,json,send,href,files,onStaged,onArchiv
   }
   row.prepend(view);row.append(acts);return row;
  }
- async function moreArchive(){
+ // Focusing a card must never toggle off its original PDF selection.
+ async function focusNote(batchId,noteId,location,valid){
+  const a=archive;
+  let batch=a.batches.find(b=>b.id===batchId);
+  while(!batch&&a===archive&&a.next!==null&&!a.error&&valid()){
+   await moreArchive();
+   batch=a.batches.find(b=>b.id===batchId);
+  }
+  if(a!==archive||!valid())return;
+  const matches=batch?.notes.filter(n=>noteId?n.id===noteId:annotationLocation(n,[location]))??[];
+  if(matches.length!==1)return false;
+  const note=matches[0];
+  expandedHistory.add(batch.id);
+  if(!noteId){
+   if(!await onArchive(note,batch))return;
+  }
+  chosen=note.id;chosenArchive=true;
+  reader.openRail();reader.switchTab('annotations');
+  const card=reader.sidebar.querySelector('.annot-card.selected');
+  card?.scrollIntoView({block:'nearest'});
+  return true;
+ }
+ function moreArchive(){
+  const a=archive;
+  if(!a.pending)a.pending=loadArchive().finally(()=>{a.pending=null});
+  return a.pending;
+ }
+ async function loadArchive(){
   const p=project,f=path,a=archive;
   if(!p||!f||a.loading||a.next===null)return;
   a.loading=true;
@@ -228,5 +256,5 @@ export function createAnnotations({reader,json,send,href,files,onStaged,onArchiv
   await send(batchRoute('stage'),'POST',{stamp:active.stamp,replacements:Array.isArray(parsed)?parsed:parsed.replacements});
   by('handoffDialog').close();await refresh();onStaged();
  });
- return {selectDocument,receive,render,refresh,clearArchiveChoice,current:()=>active};
+ return {focusNote,selectDocument,receive,render,refresh,clearArchiveChoice,current:()=>active};
 }

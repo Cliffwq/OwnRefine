@@ -92,7 +92,7 @@ body.collapsed #rail{display:none}
 .textLayer br::selection{background:transparent}
 /* Transparent link targets sit above text, below revision and note controls. */
 .pdf-link-layer{position:absolute;inset:0;overflow:hidden;z-index:1;pointer-events:none}
-.pdf-link{position:absolute;display:block;pointer-events:auto;cursor:pointer;background:transparent;user-select:none;-webkit-user-select:none}
+.pdf-link{min-height:0;padding:0;position:absolute;display:block;pointer-events:auto;cursor:pointer;background:transparent;user-select:none;-webkit-user-select:none}
 .pdf-link:focus-visible{outline:2px solid var(--own-link);outline-offset:-2px}
 .marks{pointer-events:none;overflow:hidden;z-index:2;user-select:none}
 .clean .marks{visibility:hidden;pointer-events:none}
@@ -114,9 +114,9 @@ body.collapsed #rail{display:none}
 .change .after{color:var(--own-link)}
 #sideContent .fig {padding:10px 9px;display:flex;align-items:center;gap:11px}
 .fig .thumb{display:block;padding:1px 4px;background:var(--own-panel);color:var(--own-muted);font-size:13px;border:1px solid var(--own-edge);border-radius:4px}
-#locator,#alert,#toast,.popup{position:fixed;z-index:7;background:var(--own-panel);box-shadow:0 7px 26px #0c26321a,0 1px 3px #15385412;border:1px solid var(--own-edge)}
-#locator{bottom:22px;left:calc(50% + var(--rail) / 2);transform:translateX(-50%);display:flex;align-items:center;border-radius:12px;padding:4px;white-space:nowrap}
-.collapsed #locator{left:50%}
+#alert,#toast,.popup{position:fixed;z-index:7;background:var(--own-panel);box-shadow:0 7px 26px #0c26321a,0 1px 3px #15385412;border:1px solid var(--own-edge)}
+#locator{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0}
+#locator #whichChange{min-width:0;white-space:normal;line-height:1.2}
 #locator button{font-size:14px;font-weight:500;padding:0 8px}
 #locator button svg{width:15px}
 #alert{max-width:92%;left:50%;top:calc(var(--height) + 12px);transform:translateX(-50%);border-color:var(--own-edge);background:var(--own-panel);padding:4px 6px 4px 12px;border-radius:10px;display:flex;align-items:center;gap:8px;font-size:14px;color:var(--own-warn)}
@@ -134,18 +134,7 @@ body.collapsed #rail{display:none}
 #veil{position:absolute;inset:0;width:100%;height:100%;z-index:2;border-radius:0;background:#112a3f3b}
 @media(max-width:1120px){.brand h1{font-size:18px}.actions,.brand{gap:6px}#bar{padding:0 13px;gap:6px}#edition{display:none}:root{--rail:254px}}
 @media(max-width:970px){.brand img{display:none}.control i{margin:0 3px}.actions{gap:3px}}
-@media(max-width:870px){#rail{position:absolute;inset:0 auto 0 0;width:min(92vw,360px);box-shadow:6px 0 32px #19395919}#locator{left:50%}}
-@media(max-width:745px){:root{--height:97px}#bar{padding:0 12px 43px;gap:6px}.brand img{display:inline-block;width:25px;height:25px;margin-left:0}.brand h1{font-size:17px}.control{height:43px;position:absolute;bottom:0;left:0;width:100%;justify-content:center;border-top:1px solid var(--own-edge);gap:6px}.control i{margin:0 13px}.actions{gap:3px}.dl{padding:0 10px}.dl span{display:none}#paperStack{padding:10px 0 55px;gap:12px}#locator{bottom:14px}.popup{top:52px}#alert{width:max-content}#mode{padding:0 5px}#railToggle{padding:0 4px}}
+@media(max-width:870px){#rail{position:absolute;inset:0 auto 0 0;width:min(92vw,360px);box-shadow:6px 0 32px #19395919}}
+@media(max-width:745px){:root{--height:97px}#bar{padding:0 12px 43px;gap:6px}.brand img{display:inline-block;width:25px;height:25px;margin-left:0}.brand h1{font-size:17px}.control{height:43px;position:absolute;bottom:0;left:0;width:100%;justify-content:center;border-top:1px solid var(--own-edge);gap:6px}.control i{margin:0 13px}.actions{gap:3px}.dl{padding:0 10px}.dl span{display:none}#paperStack{padding:10px 0 55px;gap:12px}.popup{top:52px}#alert{width:max-content}#mode{padding:0 5px}#railToggle{padding:0 4px}}
 @media(max-width:420px){.brand img{display:none}.brand h1{font-size:16.5px}.control{gap:4px}#bar{padding-left:8px;padding-right:9px}.actions{gap:0}#mode{margin-right:4px}.switch{width:23px;height:14px}.switch:after{width:10px;height:10px}#mode[aria-checked=true] .switch:after{transform:translateX(9px)}}
 @media(max-width:350px){.brand h1{font-size:14px}#mode{font-size:14px}.actions{gap:0}.switch{display:none}#mode[aria-checked=false]{color:var(--own-muted)}.control i{margin:0 4px}}
-
-
-/* The diff controls occupy their own space, never cover text in the document. */
-#locator{bottom:0;left:0;right:0;width:100%;transform:none;height:38px;border-radius:0;box-shadow:none;border:0;border-top:1px solid var(--line);justify-content:center;gap:10px}
-body.collapsed #locator{left:0}
-.withEdits #workspace{height:calc(100dvh - var(--height) - 38px)}
-@media(min-width:871px){
-  body.withEdits:not(.collapsed) #locator{left:0;right:auto;bottom:47px;width:var(--rail);border-right:1px solid var(--line);background:var(--own-panel)}
-  body.withEdits:not(.collapsed) #workspace{height:calc(100dvh - var(--height))}
-  body.withEdits:not(.collapsed) #foot{margin-top:38px}
-}

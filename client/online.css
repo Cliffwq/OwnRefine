@@ -165,7 +165,7 @@ body[data-screen=reader]:not(.collapsed) #railToggle{display:none}
 .annotation-layer{position:absolute;inset:0;z-index:2;pointer-events:none;user-select:none}
 .annotation-mark{position:absolute;background:#eeb93954;border-bottom:1px solid #b07d18;pointer-events:none}
 .archived-annotation-layer{z-index:4}
-.archived-annotation-layer .annotation-mark{background:#e56e632e;border-bottom:2px solid var(--own-edge)}
+.archived-annotation-layer .annotation-mark{pointer-events:auto;cursor:pointer;min-height:0;min-width:0;padding:0;border:0;border-radius:0;background:#e56e632e;border-bottom:2px solid var(--own-edge)}
 .archived-note-bubble{position:absolute;left:clamp(8px,var(--anchor-x),calc(100% - min(285px,89%) - 8px));width:min(285px,89%);padding:8px 12px 10px;margin-top:6px;box-sizing:border-box;pointer-events:auto;user-select:text;border:1px solid var(--own-edge);border-radius:9px;background:var(--own-panel);color:var(--own-text);box-shadow:0 6px 22px #55322233;font:.84rem/1.5 var(--body)}
 .archived-note-bubble.above{margin:0 0 6px}
 .archived-note-bubble strong{display:block;color:var(--own-warn);font-size:.73rem;font-weight:670}

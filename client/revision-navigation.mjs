@@ -102,10 +102,16 @@ export function annotationLocation(note,locations,aligned){
   if(match?.length)hit=(note.rects??[]).findIndex(r=>match.some(o=>overlap(o,r)>.24));
   if(hit>=0||score>0)candidates.push({loc,hit,score});
  }
- const hits=candidates.filter(c=>c.hit>=0).sort((a,b)=>b.score-a.score||a.hit-b.hit);
+ // The first overlapping source line wins. On the same line use the
+ // earliest rendered change, even if a later fragment has a longer quote.
+ const hits=candidates.filter(c=>c.hit>=0).sort((a,b)=>a.hit-b.hit||ordered(a.loc.rect,b.loc.rect));
  const matches=candidates.filter(c=>c.score>0);
  const exact=matches.filter(c=>c.score===2);
- const found=hits[0]??(exact.length===1?exact[0]:matches.length===1?matches[0]:null);
+ const fragments=matches.filter(c=>quote.includes(compact(c.loc.item.old)));
+ const distinct=new Set(fragments.map(c=>compact(c.loc.item.old)));
+ const start=fragments.length>1&&distinct.size===fragments.length&&fragments.length===matches.length
+  ?fragments.sort((a,b)=>ordered(a.loc.rect,b.loc.rect))[0]:null;
+ const found=hits[0]??(exact.length===1?exact[0]:matches.length===1?matches[0]:start);
  if(!found)return null;
  // A unique old quote can be a stale delete marker even though the words
  // survive in a green block. Resolve that ambiguity before visiting it.

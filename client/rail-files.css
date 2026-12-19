@@ -30,7 +30,6 @@
  #railResize:is(:hover,:focus-visible)::after,.resizing-reader-rail #railResize::after{background:var(--own-strong)}
  .resizing-reader-rail,.resizing-reader-rail *{cursor:col-resize!important;user-select:none!important}
  body.collapsed #railResize{display:none}
- body.withEdits:not(.collapsed) #locator{width:var(--reader-rail-width,var(--rail))}
  #diagnostics.popup{left:calc(var(--reader-rail-width,var(--rail)) + 12px)}
 }
 

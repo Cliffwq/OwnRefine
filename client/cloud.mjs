@@ -862,5 +862,5 @@ export function startOnlineProof(reader){
  });
  begin();
  setInterval(()=>{if(!document.hidden&&screen==='reader'&&selected&&!editingFile&&!openingTurn)refresh({doCompile:true}).catch(()=>{})},2300);
- return {renderFiles,renderSettings,renderRevisionArchive,focusNote:annotations.focusNote,renderAnnotations:annotations.render,addAnnotation:annotations.receive};
+ return {renderFiles,renderSettings,renderRevisionArchive,batchNotes:annotations.batchNotes,focusNote:annotations.focusNote,renderAnnotations:annotations.render,addAnnotation:annotations.receive};
 }

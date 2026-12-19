@@ -184,14 +184,19 @@ export function createAnnotations({reader,json,send,href,files,onStaged,onArchiv
   row.prepend(view);row.append(acts);return row;
  }
  // Focusing a card must never toggle off its original PDF selection.
- async function focusNote(batchId,noteId,location,valid){
+ async function batchNotes(batchId,valid){
   const a=archive;
   let batch=a.batches.find(b=>b.id===batchId);
-  while(!batch&&a===archive&&a.next!==null&&!a.error&&valid()){
+  while(project&&path&&!batch&&a===archive&&a.next!==null&&!a.error&&valid()){
    await moreArchive();
    batch=a.batches.find(b=>b.id===batchId);
   }
   if(a!==archive||!valid())return;
+  return batch;
+ }
+ async function focusNote(batchId,noteId,location,valid){
+  const batch=await batchNotes(batchId,valid);
+  if(!valid())return;
   const matches=batch?.notes.filter(n=>noteId?n.id===noteId:annotationLocation(n,[location]))??[];
   if(matches.length!==1)return false;
   const note=matches[0];
@@ -256,5 +261,5 @@ export function createAnnotations({reader,json,send,href,files,onStaged,onArchiv
   await send(batchRoute('stage'),'POST',{stamp:active.stamp,replacements:Array.isArray(parsed)?parsed:parsed.replacements});
   by('handoffDialog').close();await refresh();onStaged();
  });
- return {focusNote,selectDocument,receive,render,refresh,clearArchiveChoice,current:()=>active};
+ return {batchNotes,focusNote,selectDocument,receive,render,refresh,clearArchiveChoice,current:()=>active};
 }

@@ -28,7 +28,8 @@ if(selfHosted){
  const runner=fs.readFileSync('selfhost/browser-tex-engine.mjs');
  files['/tex-engine.mjs']=[mime['.mjs'],zlib.gzipSync(runner,{level:9}).toString('base64')];
 }
-const content='const ASSETS=Object.freeze('+JSON.stringify(files)+');\n'+api+'\n'+entry;
+const icon=fs.readFileSync('client/ownrefine-icon.svg').toString('base64');
+const content='const MCP_ICON="data:image/svg+xml;base64,'+icon+'";\nconst ASSETS=Object.freeze('+JSON.stringify(files)+');\n'+api+'\n'+entry;
 const output=selfHosted?'dist-selfhost':'dist';
 fs.mkdirSync(path.join(output,'server'),{recursive:true});
 if(!selfHosted&&fs.existsSync('.openai/hosting.json')){

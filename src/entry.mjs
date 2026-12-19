@@ -6,7 +6,7 @@ const protections={
 const enginePolicy="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; connect-src 'self' https://packages.siglum.org; worker-src 'self' blob:; base-uri 'none'; object-src 'none'";
 export default {async fetch(request,env,ctx){
  const u=new URL(request.url),p=u.pathname;
- if(p==='/mcp')return handleReviewMcp(request,env,ctx,!!owner(request,env));
+ if(p==='/mcp')return handleReviewMcp(request,env,ctx,!!owner(request,env),MCP_ICON);
  if(p.startsWith('/api/'))return handleApi(request,env,ctx);
  if(p.startsWith('/internal/'))return handleService(request,env,ctx);
  if(p.startsWith('/engine/')){

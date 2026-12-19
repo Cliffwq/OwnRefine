@@ -7,7 +7,8 @@ import {Readable} from 'node:stream';
 export async function fixture(t,{worker:built=null,runtime=null,browserOwner=false}={}){
  const sql=new DatabaseSync(':memory:');
  for(const f of ['0000_proof.sql','0001_annotations.sql','0002_file_history.sql','0003_project_deletion.sql'])sql.exec(readFileSync(new URL('../drizzle/'+f,import.meta.url),'utf8'));
- const wire=['client/review-patch.mjs','src/annotations.mjs','src/tex-package-presets.mjs','src/api.mjs'].map(f=>readFileSync(new URL('../'+f,import.meta.url),'utf8').replace(/^import \{(?:presetTexArchive|reviseText|handleAnnotations,decodeProofState,compiledPdfShape(?:,historicalProofFiles,scheduleProofRetention,deletePrivateProject)?)\} from ['"][^'"]+['"];\r?\n/gm,'').replace(/^export (?=(?:async )?function\s)/gm,'')).join('\n')+'\n'+readFileSync(new URL('../src/entry.mjs',import.meta.url),'utf8');
+ const icon=readFileSync(new URL('../client/ownrefine-icon.svg',import.meta.url)).toString('base64');
+ const wire='const MCP_ICON="data:image/svg+xml;base64,'+icon+'";\n'+['client/review-patch.mjs','src/annotations.mjs','src/tex-package-presets.mjs','src/api.mjs'].map(f=>readFileSync(new URL('../'+f,import.meta.url),'utf8').replace(/^import \{(?:presetTexArchive|reviseText|handleAnnotations,decodeProofState,compiledPdfShape(?:,historicalProofFiles,scheduleProofRetention,deletePrivateProject)?)\} from ['"][^'"]+['"];\r?\n/gm,'').replace(/^export (?=(?:async )?function\s)/gm,'')).join('\n')+'\n'+readFileSync(new URL('../src/entry.mjs',import.meta.url),'utf8');
  const worker=built||(await import('data:text/javascript;base64,'+Buffer.from(wire).toString('base64'))).default;
  const doRun=(s,a)=>({success:true,meta:{changes:Number(sql.prepare(s).run(...a).changes)}});
  const store=new Map(), events=[], faults={}, transactions=[], background=[];

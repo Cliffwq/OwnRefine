@@ -90,6 +90,10 @@ body.collapsed #rail{display:none}
 .textLayer > :not(.markedContent),.textLayer .markedContent span:not(.markedContent){--font-scale:calc(var(--total-scale-factor) * var(--min-font-size,1));font-size:calc(var(--font-scale) * var(--font-height));transform:rotate(var(--rotate,0deg)) scaleX(var(--scale-x,1)) scale(calc(1 / var(--min-font-size,1)))}
 .textLayer ::selection{background:#69a5de65}
 .textLayer br::selection{background:transparent}
+/* Transparent link targets sit above text, below revision and note controls. */
+.pdf-link-layer{position:absolute;inset:0;overflow:hidden;z-index:1;pointer-events:none}
+.pdf-link{position:absolute;display:block;pointer-events:auto;cursor:pointer;background:transparent;user-select:none;-webkit-user-select:none}
+.pdf-link:focus-visible{outline:2px solid var(--own-link);outline-offset:-2px}
 .marks{pointer-events:none;overflow:hidden;z-index:2;user-select:none}
 .clean .marks{visibility:hidden;pointer-events:none}
 .mark{position:absolute;border:none;min-height:0;min-width:0;display:block;border-radius:1px;pointer-events:auto;cursor:pointer;background:#43d99350;color:#172f27;outline:none;padding:0}

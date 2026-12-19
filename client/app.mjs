@@ -53,6 +53,30 @@ function go(pg, y=0, rel=.09, closeRail=true){
   stage.scrollTop=Math.max(0,target.el.offsetTop+(target.scale||scale)*y-(y?rel*stage.clientHeight:Math.min(21,stage.clientHeight*.04)));
   position(); schedule();
 }
+// Number groups in order of first appearance. Keep interleaved rows in PDF order.
+function colorNoteGroups(details,locations,notes=[]){
+  const groups=new Map();
+  const rows=details.querySelectorAll('.change-detail-row');
+  locations.forEach((location,i)=>{
+    const row=rows[i],button=row.querySelector('.change-detail-note');
+    if(!button)return;
+    let id=location.item.noteId;
+    if(!Object.hasOwn(location.item,'noteId')){
+      const matches=notes.filter(note=>annotationLocation(note,[location]));
+      if(matches.length===1)id=matches[0].id;
+    }
+    if(!id)return;
+    if(!groups.has(id))groups.set(id,groups.size+1);
+    const group=groups.get(id);
+    // Muted sage, dusty rose, blue, ochre, lilac and teal, then shifted hues.
+    const hues=[144,354,209,38,275,178,14,73,322,239];
+    const hue=(hues[(group-1)%10]+Math.floor((group-1)/10)*12)%360;
+    row.dataset.noteGroup=group;
+    const lightness=[58,48,66][Math.floor((group-1)/10)%3];
+    row.style.setProperty('--note-color','hsl('+hue+' 24% '+lightness+'%)');
+    button.textContent=tr('Related note')+' '+group;
+  });
+}
 function switchTab(t){
   tab=t;
   for (const id of ['outline','diff','figures','files','annotations','settings'])get('tab-'+id).setAttribute('aria-pressed',String(t===id));
@@ -134,6 +158,15 @@ function switchTab(t){
           more.append(row);
         }
         sidebar.append(more);
+        if(batch?.batch){
+          const legacy=edit.locations.some(l=>l.item&&!Object.hasOwn(l.item,'noteId'));
+          if(!legacy)colorNoteGroups(more,edit.locations);
+          else more.addEventListener('toggle',async()=>{
+            if(!more.open)return;
+            const saved=await online.batchNotes(batch.batch,()=>more.isConnected);
+            if(more.isConnected)colorNoteGroups(more,edit.locations,saved?.notes);
+          });
+        }
       }
     });
     online.renderRevisionArchive(sidebar,data);
@@ -262,12 +295,13 @@ function annotationMark(note,jump=false){
 }
 function openReview(i,locationId=null){
   switchTab('diff');setRail(true);selectChange(i,locationId);
-  if(locationId){
+  if(locationId)showRevisionRow(i,locationId);
+}
+function showRevisionRow(i,locationId){
     const info=sidebar.querySelector('[data-edit-details="'+i+'"]');if(!info)return;
     info.open=true;
     const row=info.querySelector('[data-change-detail="'+locationId+'"]');
     if(row)sidebar.scrollTop+=row.getBoundingClientRect().top-sidebar.getBoundingClientRect().top-24;
-  }
 }
 function insertMarks(p){
   const host=make('div','marks'), active=curEdit===0, current=revisionCursor.current()?.id;
@@ -1062,7 +1096,9 @@ const online=startOnlineProof({
     if(aligned?.some(e=>e.reflowed))replaceRevisionOverlay(id,aligned);
     const target=annotationLocation(note,data.diff[curEdit].locations,aligned);
     if(!target)return false;
-    return revisionCursor.visit(target.id);
+    const visited=revisionCursor.visit(target.id);
+    if(visited){setRail(true);showRevisionRow(curEdit,target.id);}
+    return visited;
   },
   replaceRevisionOverlay,
   preparePdf:warmPdfWorker,

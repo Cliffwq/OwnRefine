@@ -158,3 +158,13 @@ test('a unique bold passage crossing a static block lands on green text, never a
  assert.equal(annotationLocation(note,fixed)?.rect[0],2);
 });
 
+
+test('a note spanning several edits lands on the first change, not the longest match',()=>{
+ const items=['Short start','A much longer final fragment in the note'].map((old,i)=>({
+  old,kind:'replace',marks:[rect(i+2,170)],origin:[[1,.1,.2+i*.1,.6,.02]]
+ }));
+ const note={quote:items.map(x=>x.old).join(' '),rects:items.map(x=>x.origin[0])};
+ const list=indexRevision(items,[],sizes).locations;
+ assert.equal(annotationLocation(note,list).rect[0],2);
+ assert.equal(annotationLocation({...note,rects:[]},list).rect[0],2);
+});

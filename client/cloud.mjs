@@ -181,7 +181,7 @@ export function startOnlineProof(reader){
   try{await reader.display(viewMeta,initial?.bytes??location,restore,alive,initial?.timing);}
   catch(e){if(!initial||!alive())throw e;await reader.display(viewMeta,location,restore,alive);}
   if(alive()){
-   proof={...item,showRevisions};el('noProof').hidden=true;
+   proof={...item,showRevisions,batch:meta.annotationRevision?.batch};el('noProof').hidden=true;
    if(repair)repairStoredRevision(id,item.id,selPath,meta,alive);
   }
  }
@@ -635,9 +635,9 @@ export function startOnlineProof(reader){
   if(!p||!id||!l||kind==='revision'&&main!==selected.project.main)return false;
   const t=++archiveTurn;
   const guard=()=>g===generation&&t===archiveTurn&&p===getCurrent()&&path===main;
-  const jumpNote=note?{...note,archived:true,openRevision:batch.resultProof&&main===selected.project.main?guarded(async()=>{
+  const jumpNote=note?{...note,batchId:batch.id,archived:true,openRevision:batch.resultProof&&main===selected.project.main?guarded(async()=>{
     if(archived?.kind!=='note'||archived.id!==note.proof||g!==generation||p!==getCurrent()||path!==main)return;
-    await openHistory({kind:'revision',id:batch.resultProof,key:batch.id,fromNote:note});
+    await openHistory({kind:'revision',id:proof?.batch===batch.id?proof.id:batch.resultProof,key:batch.id,fromNote:note});
   }):null}:null;
   if(archived?.id===id&&archived.kind===kind&&jumpNote){archivePending=0;renderState();return reader.annotation(jumpNote,true)}
   archivePending=t;renderState();
@@ -647,19 +647,21 @@ export function startOnlineProof(reader){
    if(!result||!guard())return false;
    const bookmark=previous?.bookmark??reader.view();
    if(!previous)saveView(true);
-   archived={id,kind,path:main,bookmark,temporary:result.temporary,shown:note?result:null};
+   const latest=kind==='revision'&&selected.proofs.find(q=>q.path===main)?.id===id;
+   archived=latest?null:{id,kind,path:main,bookmark,temporary:result.temporary,shown:note?result:null};
    const next={...result.meta};
    if(note){next.diff=[];next.attachmentDiff=[];next.annotationHistoryView=true;delete next.annotationRevision;delete next.proofRevision;}
    else next.proofRevision??={id:key};
    const repair=!note&&needsDisplayDiff(next);
-   await reader.display({...next,diff:repair?[]:next.diff??[],textDiffPending:repair,historical:true,rev:id,live:true,phase:'ready'},result.bytes,null,guard);
+   await reader.display({...next,diff:repair?[]:next.diff??[],textDiffPending:repair,historical:!latest,rev:id,live:true,phase:'ready'},result.bytes,null,guard);
    if(!guard())return false;
+   if(latest)proof={...l,showRevisions:true,batch:next.annotationRevision?.batch};
    if(jumpNote&&!reader.annotation(jumpNote,true))throw Error(tr('Could not locate the original selection.'));
    if(!jumpNote){reader.annotation(null);annotations.clearArchiveChoice();}
-   const stillHere=()=>guard()&&archived?.id===id;
+   const stillHere=()=>guard()&&(latest?!archived&&proof?.id===id:archived?.id===id);
    if(fromNote)reader.switchTab('diff');
    if(repair)await repairStoredRevision(p,id,main,next,stillHere,result.bytes,fromNote?previous:null);
-   if(fromNote&&stillHere()&&reader.visitAnnotation(id,fromNote)===false){
+   if(fromNote&&stillHere()){
     // A duplicate phrase or a very small edit needs the original position.
     // Both documents are already open; do not recompile or persist anything.
     const aligned=repair?null:await alignedRevision(p,id,main,next,result.bytes,previous);
@@ -859,5 +861,5 @@ export function startOnlineProof(reader){
  });
  begin();
  setInterval(()=>{if(!document.hidden&&screen==='reader'&&selected&&!editingFile&&!openingTurn)refresh({doCompile:true}).catch(()=>{})},2300);
- return {renderFiles,renderSettings,renderRevisionArchive,renderAnnotations:annotations.render,addAnnotation:annotations.receive};
+ return {renderFiles,renderSettings,renderRevisionArchive,focusNote:annotations.focusNote,renderAnnotations:annotations.render,addAnnotation:annotations.receive};
 }

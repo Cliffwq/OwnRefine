@@ -27,6 +27,8 @@ Open a project and pick up where you stopped reading. OwnRefine reopens the save
 
 The reader supports English and Chinese, light and dark themes, and saved reading positions. Downloads preserve the original PDF. You can also exchange patches manually without MCP.
 
+To permanently delete a project, open its **Settings** and select **Delete project**, then enter its exact name. This removes its source files, proofs, revisions, annotations and reading history from the server. The private Sites MCP tool `paper_project_delete` offers the same operation with explicit owner approval, project ID and exact title. Back up anything you want to keep first.
+
 ## Choose a deployment
 
 | | ChatGPT Sites | Linux with Docker Compose |
@@ -74,6 +76,7 @@ If the tools are missing, select the connected plugin in a new chat. Check the i
 | List projects or inspect a batch | `paper_review_list` |
 | Read the current tree or text without claiming a batch | `paper_project_files`, `paper_project_read` |
 | Create a project and import files | `paper_project_create`, `paper_project_upload` |
+| Permanently delete an explicitly authorized project | `paper_project_delete` |
 | Claim an authorized batch, read its frozen source and submit exact replacements | `paper_review_claim`, `paper_review_source`, `paper_review_submit` |
 
 Omit `path` to read the main file. For longer UTF-8 files (up to 4 MiB), use `first_line` and `line_count`. Each call allows up to 400 lines and 36,000 characters. Reduce the range for long paragraphs. Check the ETag and source version between reads. A submission marked `staged` still needs the browser to compile it. Verify `applied` before reporting success.

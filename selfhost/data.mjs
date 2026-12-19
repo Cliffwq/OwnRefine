@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { mkdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
@@ -82,7 +82,29 @@ export function openData(path) {
     await rename(tmp,p);return {size};
    }finally{await rm(tmp,{force:true}).catch(()=>{})}
   },
-  async delete(key){await rm(local(key),{force:true})},
+  async list({prefix,limit=1000}){
+   // Independent deployments do not expose the MCP staging API.
+   if(/^import-staging\/[a-f0-9-]{36}\/$/.test(prefix))return {objects:[],truncated:false};
+   if(!/^projects\/[a-f0-9-]{36}\/$/.test(prefix))throw Error('Invalid storage prefix');
+   const start=local(prefix.slice(0,-1)),objects=[];
+   async function walk(dir,key){
+    let entries;
+    try{entries=await readdir(dir,{withFileTypes:true})}catch(e){if(e.code==='ENOENT')return;throw e}
+    for(const entry of entries){
+     const k=key+entry.name,p=local(k);
+     if(entry.isDirectory())await walk(p,k+'/');
+     else if(entry.isFile())objects.push({key:k});
+     else throw Error('Unexpected storage object');
+     if(objects.length>limit)return;
+    }
+   }
+   await walk(start,prefix);
+   return {objects:objects.slice(0,limit),truncated:objects.length>limit};
+  },
+  async delete(key){
+   if(Array.isArray(key)){for(const k of key)await rm(local(k),{force:true});return}
+   await rm(local(key),{force:true})
+  },
  };
  return {DB,BUCKET,close:()=>sqlite.close()};
 }

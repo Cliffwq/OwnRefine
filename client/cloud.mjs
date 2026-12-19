@@ -545,6 +545,38 @@ export function startOnlineProof(reader){
   if(!fileConfirm)return;const {id,f}=fileConfirm;fileConfirm=null;el('confirmFile').close();
   await api(fileHref(id,f.path),{method:'DELETE',headers:{'If-Match':f.etag}});await refresh({doCompile:true});panel();reader.toast(tr('Deleted ')+f.path);
  });
+ let deletion=null,deleting=false;
+ const deleteDialog=el('deleteProjectDialog'),deleteInput=el('deleteProjectInput'),deleteSubmit=el('confirmProjectDelete'),deleteCancel=el('cancelProjectDelete'),deleteStatus=el('deleteProjectStatus');
+ function renderDeleteConfirm(){
+  deleteInput.disabled=deleting;deleteCancel.disabled=deleting;
+  deleteSubmit.disabled=deleting||!deletion||deleteInput.value!==deletion.title;
+  deleteSubmit.textContent=tr(deleting?'Deleting project…':'Delete project');
+ }
+ function confirmProjectDelete(p){
+  if(readOnlyPreview||deleting)return;
+  deletion={id:p.id,title:p.title};
+  el('deleteProjectName').textContent=p.title;deleteInput.value='';deleteStatus.textContent='';deleteStatus.hidden=true;
+  renderDeleteConfirm();deleteDialog.showModal();deleteInput.focus();
+ }
+ deleteInput.addEventListener('input',renderDeleteConfirm);
+ deleteCancel.onclick=()=>deleteDialog.close();
+ deleteDialog.addEventListener('cancel',e=>{if(deleting)e.preventDefault()});
+ deleteDialog.addEventListener('close',()=>{if(!deleting)deletion=null});
+ el('deleteProjectForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  if(deleting||!deletion||getCurrent()!==deletion.id||deleteInput.value!==deletion.title)return;
+  const {id,title}=deletion;deleting=true;renderDeleteConfirm();deleteStatus.hidden=true;
+  try{
+   await send(href(id),'DELETE',{confirm_title:title});
+   settingsDrafts.delete(id);expandedFileFolders.delete(id);unsaved=null;clearTimeout(viewTimer);
+   // Avoid saving a new bookmark for the deleted project during portal transition.
+   if(getCurrent()===id)selected=null;
+   deleting=false;deleteDialog.close();
+   await portal();note(tr('Project deleted.'));
+  }catch(e){
+   deleteStatus.textContent=e.message;deleteStatus.hidden=false;
+  }finally{deleting=false;renderDeleteConfirm()}
+ });
  function renderSettings(host){
   host.replaceChildren();
   if(!selected)return;
@@ -567,6 +599,10 @@ export function startOnlineProof(reader){
   appearance.querySelector('[data-language]').value=locale;
   appearance.querySelector('select').value=document.documentElement.dataset.appearance;
   host.append(appearance);
+  const danger=mk('section',undefined,'project-delete-section');
+  const erase=action(tr('Delete project'),()=>confirmProjectDelete(p),'danger');
+  erase.disabled=readOnlyPreview||deleting;
+  danger.append(erase);host.append(danger);
   function renderSave(){
    title.disabled=!!draft.saving;main.disabled=!!draft.saving||!candidates.length;
    save.disabled=!!draft.saving||!title.value.trim()||(title.value.trim()===p.title&&main.value===(p.main||''));

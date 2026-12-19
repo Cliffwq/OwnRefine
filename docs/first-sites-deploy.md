@@ -50,13 +50,14 @@ The recipient handles any required sign-in or installation confirmation. For upd
 | Check | Expected result |
 |---|---|
 | Sign out, then sign in as owner | Anonymous access is blocked. The new owner sees an empty list. |
-| server/discover and tools/list | Verify names and required inputs for all eight tools below. |
+| server/discover and tools/list | Verify names and required inputs for all nine tools below. |
 | paper_project_create and paper_project_upload | Create a synthetic project. Upload chunks per schema and verify SHA-256 and final commit. Optionally set the main .tex file. |
 | paper_project_files and paper_project_read | Check the file tree, main source, version and line range without claiming annotations. |
 | Compile and reload | Verify xcolor, a table, formulas and citations in the actual PDF. Reload the saved proof and check the instance package cache. |
 | Select text and annotate, then call paper_review_list | The unclaimed annotation appears. |
 | paper_review_claim and paper_review_source | Verify the same instance, batch stamp, source files and exact original text. |
 | paper_review_submit and open the project | Wait for the browser to compile. Verify applied status, changed PDF text and a single revision. Staged is incomplete. |
+| paper_project_delete | Only with explicit owner authorization, permanently delete the disposable synthetic project using its exact ID and title; verify the list and storage cleanup. |
 
 Report the version, private URL, plugin identity and status. Separate source tests, hosted deployment, real browser compilation and actual plugin calls. HTTP 200, discovery, mocks and results from other instances cannot establish end-to-end success. Never share, clear or delete the Site without explicit instructions.
 

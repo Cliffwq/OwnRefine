@@ -6,8 +6,8 @@ import {Readable} from 'node:stream';
 
 export async function fixture(t,{worker:built=null,runtime=null,browserOwner=false}={}){
  const sql=new DatabaseSync(':memory:');
- for(const f of ['0000_proof.sql','0001_annotations.sql','0002_file_history.sql'])sql.exec(readFileSync(new URL('../drizzle/'+f,import.meta.url),'utf8'));
- const wire=['client/review-patch.mjs','src/annotations.mjs','src/tex-package-presets.mjs','src/api.mjs'].map(f=>readFileSync(new URL('../'+f,import.meta.url),'utf8').replace(/^import \{(?:presetTexArchive|reviseText|handleAnnotations,decodeProofState,compiledPdfShape(?:,historicalProofFiles,scheduleProofRetention)?)\} from ['"][^'"]+['"];\r?\n/gm,'').replace(/^export (?=(?:async )?function\s)/gm,'')).join('\n')+'\n'+readFileSync(new URL('../src/entry.mjs',import.meta.url),'utf8');
+ for(const f of ['0000_proof.sql','0001_annotations.sql','0002_file_history.sql','0003_project_deletion.sql'])sql.exec(readFileSync(new URL('../drizzle/'+f,import.meta.url),'utf8'));
+ const wire=['client/review-patch.mjs','src/annotations.mjs','src/tex-package-presets.mjs','src/api.mjs'].map(f=>readFileSync(new URL('../'+f,import.meta.url),'utf8').replace(/^import \{(?:presetTexArchive|reviseText|handleAnnotations,decodeProofState,compiledPdfShape(?:,historicalProofFiles,scheduleProofRetention,deletePrivateProject)?)\} from ['"][^'"]+['"];\r?\n/gm,'').replace(/^export (?=(?:async )?function\s)/gm,'')).join('\n')+'\n'+readFileSync(new URL('../src/entry.mjs',import.meta.url),'utf8');
  const worker=built||(await import('data:text/javascript;base64,'+Buffer.from(wire).toString('base64'))).default;
  const doRun=(s,a)=>({success:true,meta:{changes:Number(sql.prepare(s).run(...a).changes)}});
  const store=new Map(), events=[], faults={}, transactions=[], background=[];
@@ -34,7 +34,8 @@ export async function fixture(t,{worker:built=null,runtime=null,browserOwner=fal
   BUCKET:{async put(k,b,options){const data=await new Response(b).arrayBuffer();if(options?.onlyIf?.etagDoesNotMatch==="*"&&store.has(k))return null;store.set(k,data);events.push(['put',k]);
      if(typeof faults.r2PutCount==='number'&&--faults.r2PutCount===0){delete faults.r2PutCount;throw Error('injected R2 failure after put')};return {size:data.byteLength}},
    async get(k){const data=store.get(k)??runtimeRead(k);return data?{size:data.byteLength,body:data}:null},
-   async head(k){return this.get(k)},async delete(k){events.push(['delete',k]);store.delete(k)}},
+   async head(k){return this.get(k)},async list({prefix,limit=1000}){const keys=[...store.keys()].filter(k=>k.startsWith(prefix)).sort();return {objects:keys.slice(0,limit).map(key=>({key})),truncated:keys.length>limit}},
+   async delete(k){if(faults.r2Delete){delete faults.r2Delete;throw Error('injected R2 delete failure')}for(const key of Array.isArray(k)?k:[k]){events.push(['delete',key]);store.delete(key)}}},
  };
  const identity={'oai-authenticated-user-email':env.OWNER_EMAIL,'oai-authenticated-user-id':'synthetic-owner'};
  const server=createServer(async(req,res)=>{

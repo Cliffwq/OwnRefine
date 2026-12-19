@@ -160,6 +160,16 @@
     <footer><button id="cancelFile" type="button">Cancel</button><button id="confirmAction" class="danger" type="button">Delete</button></footer>
   </div>
 </dialog>
+<dialog id="deleteProjectDialog" class="proof-dialog" aria-labelledby="deleteProjectHeading">
+  <form id="deleteProjectForm" class="dialog-form">
+    <div class="dialog-title"><h2 id="deleteProjectHeading">Delete project permanently?</h2></div>
+    <p class="dialog-help">All source files, PDF proofs, annotations, revisions and reading history will be permanently deleted. This cannot be undone.</p>
+    <strong id="deleteProjectName" style="overflow-wrap:anywhere"></strong>
+    <label>Type the exact project name to confirm<input id="deleteProjectInput" type="text" autocomplete="off" required maxlength="120" spellcheck="false"></label>
+    <p id="deleteProjectStatus" class="dialog-help" role="status" hidden></p>
+    <footer><button id="cancelProjectDelete" type="button">Cancel</button><button id="confirmProjectDelete" class="danger" type="submit" disabled>Delete project</button></footer>
+  </form>
+</dialog>
 <dialog id="annotationDialog" class="proof-dialog annotation-dialog">
   <form id="annotationForm" class="dialog-form">
     <div class="dialog-title"><h2 id="annotationDialogTitle">Add note</h2></div>

@@ -78,7 +78,7 @@ test('owner boundary, wrong project/batch/proof, signed import, MCP scopes',asyn
  assert.equal((await o.add(0,other.proof.id)).status,409);
  assert.equal((await f.json(o.review+'/'+b.id+'/claim',{stamp:b.stamp},{headers:{Origin:'https://foreign.example'}})).status,403);
  const tools=(await expect(f.rpc('tools/list',{}),200)).result.tools;
- assert.deepEqual(tools.map(x=>x.name).sort(),['paper_project_create','paper_project_files','paper_project_read','paper_project_upload','paper_review_claim','paper_review_list','paper_review_source','paper_review_submit']);
+ assert.deepEqual(tools.map(x=>x.name).sort(),['paper_project_create','paper_project_delete','paper_project_files','paper_project_read','paper_project_upload','paper_review_claim','paper_review_list','paper_review_source','paper_review_submit']);
  assert.equal(tools.find(x=>x.name==='paper_review_submit').inputSchema.properties.replacements.items.properties.notes.maxItems,1);
  const claimed=await expect(f.rpc('tools/call',{name:'paper_review_claim',arguments:{project_id:o.p,batch_id:b.id,stamp:b.stamp}}),200);
  assert.equal(claimed.result.structuredContent.batch.status,'reviewing');

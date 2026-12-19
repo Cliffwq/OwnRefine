@@ -1,4 +1,15 @@
 export default {
+  "Delete project": "删除项目",
+  "Delete project permanently?": "永久删除项目？",
+  "All source files, PDF proofs, annotations, revisions and reading history will be permanently deleted. This cannot be undone.": "此项目的全部源文件、PDF 校样、批注、修订和阅读记录将被永久删除，且无法撤销。",
+  "Type the exact project name to confirm": "输入完整项目名称以确认",
+  "Deleting project…": "正在删除项目…",
+  "Project deleted.": "项目已删除。",
+  "Enter the exact project name to confirm deletion.": "请输入完整项目名称以确认删除。",
+  "The project name does not match.": "项目名称不匹配。",
+  "Project changed or deletion could not be committed. Refresh and retry.": "项目已变化或数据库删除失败，请刷新重试。",
+  "Project removed from the list, but storage cleanup is incomplete. Retry the same deletion to finish.": "项目已从列表移除，但存储清理未完成。请再次执行同一删除操作以完成清理。",
+
   "Go to PDF destination": "跳转到 PDF 内部位置",
   "PDF link destination is unavailable": "PDF 链接目标不可用",
   "Open sidebar (B)": "展开侧栏 (B)",

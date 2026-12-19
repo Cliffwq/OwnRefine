@@ -79,6 +79,7 @@ test('owner boundary, wrong project/batch/proof, signed import, MCP scopes',asyn
  assert.equal((await f.json(o.review+'/'+b.id+'/claim',{stamp:b.stamp},{headers:{Origin:'https://foreign.example'}})).status,403);
  const tools=(await expect(f.rpc('tools/list',{}),200)).result.tools;
  assert.deepEqual(tools.map(x=>x.name).sort(),['paper_project_create','paper_project_files','paper_project_read','paper_project_upload','paper_review_claim','paper_review_list','paper_review_source','paper_review_submit']);
+ assert.equal(tools.find(x=>x.name==='paper_review_submit').inputSchema.properties.replacements.items.properties.notes.maxItems,1);
  const claimed=await expect(f.rpc('tools/call',{name:'paper_review_claim',arguments:{project_id:o.p,batch_id:b.id,stamp:b.stamp}}),200);
  assert.equal(claimed.result.structuredContent.batch.status,'reviewing');
  const read=await expect(f.rpc('tools/call',{name:'paper_review_source',arguments:{project_id:o.p,batch_id:b.id,path:paths[1],first_line:1,line_count:1}}),200);
@@ -87,6 +88,8 @@ test('owner boundary, wrong project/batch/proof, signed import, MCP scopes',asyn
 test('reject incomplete, duplicate source snippet and overlapping edits; valid stage is still read-only',async t=>{
  const f=await fixture(t),o=await seed(f),b=await draft(f,o),c=(await expect(action(f,o,b,'claim'),200)).batch;
  const before=o.snapshot(), r=replacements(o);
+ for(const notes of [[],o.notes,[id()],[o.notes[0],o.notes[0]]])
+  assert.equal((await action(f,o,c,'stage',{replacements:[{...r[0],notes},r[1]]})).status,400);
  assert.equal((await action(f,o,c,'stage',{replacements:r.slice(0,1)})).status,400);
  assert.equal((await action(f,o,c,'stage',{replacements:[{...r[0],before:'repeat'},r[1]]})).status,409);
  assert.equal((await action(f,o,c,'stage',{replacements:[r[0],{...r[1],path:paths[0],before:'unique long'}]})).status,409);
@@ -104,7 +107,7 @@ test('two changed source files and one proof/spec publish in a single revision; 
  const after=o.snapshot();assert.equal(after.version,before.version+2);assert.equal(after.proofs.length,2);
  assert.deepEqual(after.files.map(x=>x.text),revised);
  const meta=await expect(f.req(o.base+'/proof/'+proof.id+'.json'),200);
- assert.equal(meta.sourceVersion,after.version);assert.deepEqual(meta.annotationRevision,{batch:b.id,count:2});assert.equal(meta.prevCount,1);
+ assert.equal(meta.sourceVersion,after.version);assert.deepEqual(meta.annotationRevision,{batch:b.id,count:2,links:replacements(o).map(r=>({path:r.path,start:0,end:r.before.length,noteId:r.notes[0]}))});assert.equal(meta.prevCount,1);
  assert.equal(Buffer.from((await expect(f.req(o.base+'/proof/'+proof.id+'/content'),200)).bytes,'base64').toString(),placeholder);
  assert.equal((await commit(f,o,b,{hashes:[]})).status,409);assert.deepEqual(o.snapshot(),after);
  assert.equal((await o.list()).history.length,1);assert.equal((await o.list()).active,null);
@@ -161,3 +164,14 @@ test('commit rejects stale stamp and mismatching source hashes without writes',a
  assert.deepEqual(o.snapshot(),before);assert.equal((await o.list()).active.status,'staged');
 });
 
+
+test('one note can own multiple edits while ambiguous PDF fragments stay unassigned',async t=>{
+ const f=await fixture(t),o=await seed(f),b=await draft(f,o),c=(await expect(action(f,o,b,'claim'),200)).batch;
+ const edits=[...replacements(o),{path:paths[0],before:'long phrase',after:'short phrase',notes:[o.notes[0]]}];
+ const staged=(await expect(action(f,o,c,'stage',{replacements:edits}),200)).batch;
+ const diff=[['Beta unique','Beta revised'],['long','short'],['Alpha unique','Alpha revised'],['unique','revised']].map(([old,value])=>({kind:'replace',old,new:value,noteId:id()}));
+ const {proof}=await expect(commit(f,o,staged,{meta:{pages:page,diff}}),201);
+ const meta=await expect(f.req(o.base+'/proof/'+proof.id+'.json'),200);
+ assert.deepEqual(meta.diff.map(d=>d.noteId),[o.notes[1],o.notes[0],o.notes[0],null]);
+ assert.equal(meta.annotationRevision.links.filter(l=>l.noteId===o.notes[0]).length,2);
+});

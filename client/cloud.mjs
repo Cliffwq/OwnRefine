@@ -664,7 +664,8 @@ export function startOnlineProof(reader){
    if(fromNote&&stillHere()){
     // A duplicate phrase or a very small edit needs the original position.
     // Both documents are already open; do not recompile or persist anything.
-    const aligned=repair?null:await alignedRevision(p,id,main,next,result.bytes,previous);
+    const linked=next.diff?.some(edit=>edit.noteId===fromNote.id);
+    const aligned=repair||linked?null:await alignedRevision(p,id,main,next,result.bytes,previous);
     if(stillHere()&&reader.visitAnnotation(id,fromNote,aligned)===false)
      reader.toast(tr('Revision opened. Could not locate the change for this note.'));
    }

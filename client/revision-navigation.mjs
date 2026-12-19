@@ -90,9 +90,11 @@ function overlap(a,b){
  return x>0&&y>0?x*y/Math.min(a[3]*a[4],b[3]*b[4]):0;
 }
 export function annotationLocation(note,locations,aligned){
+ const linked=locations.filter(l=>note.id&&l.item?.noteId===note.id);
+ if(linked.length)return linked.sort((a,b)=>ordered(a.rect,b.rect))[0];
  const quote=compact(note.quote), candidates=[];
  for(const loc of locations){
-  if(!loc.item)continue;
+  if(!loc.item||Object.hasOwn(loc.item,"noteId"))continue;
   const score=quoteScore(quote,loc);
   // A recomputed alignment can only explain an actual rendered mark. Never
   // use an array offset from a different (possibly older) overlay.

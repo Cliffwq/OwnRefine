@@ -28,7 +28,7 @@ async function seed(t,count=2){
 const action=(a,b,key,extra={})=>a.f.json(route(a,b)+'/'+key,{stamp:b.stamp,...extra});
 const note=(a,b,index,method,extra={},as='owner')=>send(a.f,route(a,b)+'/note/'+a.notes[index],method,{stamp:b.stamp,...extra},as);
 const details=(a,b,as='owner')=>a.f.req(route(a,b)+'/notes',{as});
-const revise=a=>[{path:'main.tex',before:'Alpha exact phrase.',after:'Alpha revised phrase.',notes:a.notes}];
+const revise=a=>a.notes.map((id,i)=>({path:'main.tex',before:i?'Other exact phrase.':'Alpha exact phrase.',after:i?'Other revised phrase.':'Alpha revised phrase.',notes:[id]}));
 async function staged(a){
  const {batch}=await ok(action(a,a.batch,'claim'),200);
  return (await ok(action(a,batch,'stage',{replacements:revise(a)}),200)).batch;

@@ -168,3 +168,15 @@ test('a note spanning several edits lands on the first change, not the longest m
  assert.equal(annotationLocation(note,list).rect[0],2);
  assert.equal(annotationLocation({...note,rects:[]},list).rect[0],2);
 });
+
+test('stored note IDs override quotes and select the earliest linked fragment',()=>{
+ const locations=indexRevision([
+  {...edit('replace',rect(3,20)),noteId:'a'},
+  {...edit('replace',rect(1,20)),noteId:'b',old:'quote'},
+  {...edit('replace',rect(2,20)),noteId:'a'},
+  {...edit('replace',rect(1,40)),noteId:null,old:'ambiguous'}
+ ],[],sizes).locations;
+ assert.equal(annotationLocation({id:'a',quote:'quote'},locations).rect[0],2);
+ assert.equal(annotationLocation({id:'c',quote:'quote'},locations),null);
+ assert.equal(annotationLocation({id:'c',quote:'ambiguous'},locations),null);
+});

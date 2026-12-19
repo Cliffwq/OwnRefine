@@ -197,7 +197,7 @@ export function createAnnotations({reader,json,send,href,files,onStaged,onArchiv
   const note=matches[0];
   expandedHistory.add(batch.id);
   if(!noteId){
-   if(!await onArchive(note,batch))return;
+   try{if(!await onArchive(note,batch))return;}catch(e){report(e);return;}
   }
   chosen=note.id;chosenArchive=true;
   reader.openRail();reader.switchTab('annotations');

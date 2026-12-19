@@ -251,3 +251,7 @@ body[data-screen=reader]:not(.collapsed) #railToggle{display:none}
 .annot-archive-content{padding-inline-start:4px}
 #sideContent .annot-card-actions button:hover{background:var(--own-subtle)}
 .annot-note-warning{padding:0 8px;margin:3px 0;color:var(--own-warn);font-size:.82rem;line-height:1.35}
+
+#sideContent .project-delete-section{margin:16px 5px 8px;padding-top:16px;border-top:1px solid var(--own-edge);display:flex;justify-content:flex-start}
+#sideContent .project-delete-section button{width:auto;padding:7px 12px;color:white;background:#ae4149}
+#sideContent .project-delete-section button:hover:not(:disabled){background:#92353b}

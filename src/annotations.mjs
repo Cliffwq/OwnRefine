@@ -438,18 +438,71 @@ export async function handleAnnotations(request,env,ctx,pid,tail,url){
 const rProps={project_id:{type:'string',description:'Project ID'},batch_id:{type:'string',description:'Annotation batch ID'},stamp:{type:'integer',description:'Current batch version from the read or claim response'},path:{type:'string',description:'Project-relative manuscript or source file path'}};
 const rSchemas=(description,names,required,other={})=>({description,inputSchema:{type:'object',properties:{...Object.fromEntries(names.map(k=>[k,rProps[k]])),...other},required,additionalProperties:false}});
 
+// Both browser and MCP use the same owner-scoped, confirmed deletion.
+export async function deletePrivateProject(env,p,title,ownerId){
+ if(!rUuid(p)||typeof title!=='string'||!title.length||title.length>120)rFail(400,'Enter the exact project name to confirm deletion.');
+ const x=rContext(env), hash=await rHashes(rEnc.encode(title));
+ const marker=()=>rOne(x,'SELECT title_hash FROM project_deletions WHERE id=? AND owner=?',p,ownerId);
+ const existing=await marker();
+ if(existing){
+  if(existing.title_hash!==hash)rFail(409,'The project name does not match.');
+ }else{
+  const project=await rOne(x,'SELECT title FROM projects WHERE id=? AND owner=?',p,ownerId);
+  if(!project)rFail(404,'Project not found.');
+  if(project.title!==title)rFail(409,'The project name does not match.');
+  const guard=rId(), at=(sql,...args)=>rAt(x.db,sql,...args);
+  try{
+   // The guard and all relational deletions commit together. File deletion
+   // triggers append history, so remove file_changes after deleting files.
+   await x.db.batch([
+    at('INSERT INTO annotation_commit_guard(id,valid) VALUES(?,CASE WHEN EXISTS(SELECT 1 FROM projects WHERE id=? AND owner=? AND title=?) THEN 1 ELSE 0 END)',guard,p,ownerId,title),
+    at('INSERT INTO project_deletions(id,owner,title_hash) VALUES(?,?,?)',p,ownerId,hash),
+    ...['annotation_batches','views','proofs','files','file_changes'].map(table=>at('DELETE FROM '+table+' WHERE project=?',p)),
+    at('DELETE FROM projects WHERE id=? AND owner=?',p,ownerId),
+    at('DELETE FROM annotation_commit_guard WHERE id=?',guard)
+   ]);
+  }catch{
+   const saved=await marker();
+   if(saved?.title_hash!==hash)rFail(409,'Project changed or deletion could not be committed. Refresh and retry.');
+  }
+ }
+ // Do not trust object keys from the database. Sweep exact UUID namespaces,
+ // including unreferenced historical objects and unfinished MCP imports.
+ let objects=0;
+ try{
+  for(const prefix of ['projects/'+p+'/','import-staging/'+p+'/']){
+   // Always list from the beginning after removing a page, to avoid skipping
+   // keys when objects are removed during traversal.
+   for(let page=0;;page++){
+    const result=await x.bucket.list({prefix,limit:1000});
+    const keys=result.objects.map(o=>o.key);
+    if(keys.some(key=>!key.startsWith(prefix)))throw Error('Unexpected object prefix');
+    if(!keys.length){if(result.truncated)throw Error('Incomplete listing');break}
+    if(page>=100)throw Error('Cleanup requires another pass');
+    await x.bucket.delete(keys);objects+=keys.length;
+   }
+  }
+ }catch{rFail(503,'Project removed from the list, but storage cleanup is incomplete. Retry the same deletion to finish.')}
+ return {deleted:true,project_id:p,objects_deleted:objects,storage_clean:true};
+}
+
 const ppChunk=73728;
 const projectTools=[
+ {name:'paper_project_delete',title:'Permanently delete a private manuscript project',annotations:{readOnlyHint:false,destructiveHint:true,idempotentHint:true},...rSchemas('Only call when the owner explicitly requests permanent deletion of this exact project in the current conversation. First list projects to verify the ID and exact title. Irreversibly removes all source files, PDF proofs, revision history, annotations, bookmarks and staged uploads. Use the same ID and exact title to retry an incomplete cleanup.', ['project_id'],['project_id','confirm_title'],{confirm_title:{type:'string',minLength:1,maxLength:120,description:'Exact current project title confirming permanent deletion'}})},
  {name:'paper_project_create',title:'Create a private manuscript project',annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:true},...rSchemas('Create a project at the owner\'s request. Reuse the same UUID for retries to avoid creating duplicate projects.',[],['title','request_id'],{title:{type:'string',minLength:1,maxLength:120},request_id:{type:'string',description:'UUID for this creation request'}})},
  {name:'paper_project_upload',title:'Upload a file to a private manuscript project',annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:true},...rSchemas('Upload only files specified by the owner. Never overwrite a file with different contents. Preserve relative paths when extracting ZIP archives. Send consecutive zero-based part numbers with standard Base64 data in chunks of 73728 raw bytes, except for a potentially shorter final chunk. Omit both part and data to commit and verify the byte count and SHA-256.', ['project_id','path'],['project_id','path','bytes','sha256'],{bytes:{type:'integer',minimum:0,maximum:reviewLimit},sha256:{type:'string',pattern:'^[a-f0-9]{64}$'},part:{type:'integer',minimum:0},data:{type:'string',maxLength:98304},make_main:{type:'boolean',description:'Set this .tex file as the main manuscript on commit'}})}
 ];
 async function callProjectTool(name,a,x){
  if(!a||typeof a!=='object'||Array.isArray(a))rFail(400,'Invalid project request.');
+ if(name==='paper_project_delete'){
+  if(Object.keys(a).some(k=>!['project_id','confirm_title'].includes(k)))rFail(400,'Invalid project request.');
+  return deletePrivateProject({DB:x.db,BUCKET:x.bucket},a.project_id,a.confirm_title,reviewScope);
+ }
  if(name==='paper_project_create'){
   const title=typeof a.title==='string'?a.title.trim():'',p=a.request_id;
   if(!rUuid(p)||!title||title.length>120)rFail(400,'Invalid project title or request ID.');
   const now=rNow();
-  await rRun(x,'INSERT OR IGNORE INTO projects(id,owner,title,updated,created) VALUES(?,?,?,?,?)',p,reviewScope,title,now,now);
+  await rRun(x,'INSERT OR IGNORE INTO projects(id,owner,title,updated,created) SELECT ?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM project_deletions WHERE id=?)',p,reviewScope,title,now,now,p);
   const project=await rProject(x,p);
   if(!project||project.title!==title)rFail(409,'This request ID belongs to another project.');
   return {project:{id:p,title:project.title,main:project.main,sourceVersion:project.sourceVersion}};
@@ -478,6 +531,7 @@ async function callProjectTool(name,a,x){
   try{bytes=Uint8Array.from(atob(a.data),c=>c.charCodeAt(0))}catch{rFail(400,'Invalid Base64 chunk.')}
   if(bytes.length!==size(a.part))rFail(400,'Incorrect chunk size.');
   await b.put(base+a.part,bytes);
+  if(!await rProject(x,p)){await b.delete(base+a.part);rFail(404,'Project not found.');}
   return {staged:true,path:f,part:a.part,parts:count};
  }
  const bytes=new Uint8Array(n);

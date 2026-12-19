@@ -1,5 +1,5 @@
 import {presetTexArchive} from './tex-package-presets.mjs';
-import {handleAnnotations,decodeProofState,compiledPdfShape,historicalProofFiles,scheduleProofRetention} from './annotations.mjs';
+import {handleAnnotations,decodeProofState,compiledPdfShape,historicalProofFiles,scheduleProofRetention,deletePrivateProject} from './annotations.mjs';
 const MiB=1048576, max=24*MiB, noStore={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'};
 const j=(o,status=200)=>Response.json(o,{status,headers:noStore});
 const err=(status,message)=>j({error:message},status);
@@ -252,6 +252,12 @@ export async function handleApi(r,env,ctx,importUrl=null){
  if(!match)return err(404,'Request not found');
  const [,pid,tail]=match;
  if(tail==='open'&&m==='GET'&&!importUrl)return await openProjectRead(r,env,pid,o);
+ if(!tail&&m==='DELETE'&&!importUrl){
+   const a=await smallJson(r);
+   if(!a||Object.keys(a).some(k=>k!=='confirm_title'))return err(400,'Invalid project settings');
+   try{return j(await deletePrivateProject(env,pid,a.confirm_title,o))}
+   catch(e){return err(e.status||500,e.status?e.message:'Unable to complete this action. Try again later.')}
+ }
  const s=await project(db,pid,o);if(!s)return err(404,'Project not found');
  if(/^annotations(?:\/|$)/.test(tail??''))return handleAnnotations(r,env,ctx,pid,tail,u);
  const transport=u.searchParams.has('key');

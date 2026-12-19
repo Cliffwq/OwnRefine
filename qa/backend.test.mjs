@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import {handleApi,handleEngineAsset,handleService} from '../src/api.mjs';
 test('private owner can manage sources, proof, and reading state; others denied',async()=>{
- const q=new DatabaseSync(':memory:');for(const f of ['0000_proof.sql','0001_annotations.sql','0002_file_history.sql'])q.exec(readFileSync(new URL('../drizzle/'+f,import.meta.url),'utf8'));
+ const q=new DatabaseSync(':memory:');for(const f of ['0000_proof.sql','0001_annotations.sql','0002_file_history.sql','0003_project_deletion.sql'])q.exec(readFileSync(new URL('../drizzle/'+f,import.meta.url),'utf8'));
  const data=new Map();
  const bucket={async put(k,v){const x=await new Response(v).arrayBuffer();data.set(k,x);return {size:x.byteLength}},async head(k){const x=data.get(k);return x?{size:x.byteLength}:null},async get(k){const x=data.get(k);return x?{size:x.byteLength,body:x}:null},async delete(k){data.delete(k)}};
  const env={DB:{prepare(s){const a=q.prepare(s);return {bind(...b){return {first:async()=>a.get(...b),all:async()=>({results:a.all(...b)}),run:async()=>({meta:{changes:a.run(...b).changes}})}}}}},BUCKET:bucket,OWNER_EMAIL:'owner@example.test',PROOF_SERVICE_KEY:'this-is-synthetic-key-for-testing-only'};

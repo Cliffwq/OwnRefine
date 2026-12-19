@@ -27,6 +27,8 @@ Open a project and pick up where you stopped reading. OwnRefine reopens the save
 
 The reader supports English and Chinese, light and dark themes, and saved reading positions. Downloads preserve the original PDF. You can also exchange patches manually without MCP.
 
+To permanently delete a project, open its **Settings** and select **Delete project**, then enter its exact name. This removes its source files, proofs, revisions, annotations and reading history from the server. The private Sites MCP tool `paper_project_delete` offers the same operation with explicit owner approval, project ID and exact title. Back up anything you want to keep first.
+
 ## Choose a deployment
 
 | | ChatGPT Sites | Linux with Docker Compose |

@@ -6,7 +6,7 @@ if(process.argv.length>(selfHosted?3:2))throw Error('Usage: node src/build.mjs [
 const entry=fs.readFileSync('src/entry.mjs','utf8');
 const modules=['client/review-patch.mjs','src/annotations.mjs','src/tex-package-presets.mjs','src/api.mjs'].map(file=>
  fs.readFileSync(file,'utf8')
-   .replace(/^import \{(?:presetTexArchive|reviseText|handleAnnotations,decodeProofState,compiledPdfShape(?:,historicalProofFiles,scheduleProofRetention)?)\} from ['"][^'"]+['"];\r?\n/gm,'')
+   .replace(/^import \{(?:presetTexArchive|reviseText|handleAnnotations,decodeProofState,compiledPdfShape(?:,historicalProofFiles,scheduleProofRetention,deletePrivateProject)?)\} from ['"][^'"]+['"];\r?\n/gm,'')
    .replace(/^export (?=(?:async )?function\s)/gm,''));
 const api=modules.join('\n');
 if(/^(?:import|export) /m.test(api))throw new Error('Unexpected source module declarations');

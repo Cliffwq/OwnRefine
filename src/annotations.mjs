@@ -634,7 +634,7 @@ async function callReviewTool(name,a,x){
  if(name==='paper_review_submit')return stageReview(x,p,b,a.stamp,a.replacements);
  rFail(404,'Tool not found.');
 }
-export async function handleReviewMcp(request,env,ctx,isOwner){
+export async function handleReviewMcp(request,env,ctx,isOwner,icon){
  if(request.method!=='POST')return new Response(null,{status:405,headers:{Allow:'POST'}});
  const from=request.headers.get('origin');
  if(from&&from!==new URL(request.url).origin&&['cross-site','same-site'].includes(request.headers.get('sec-fetch-site')))return rOk({error:'Invalid cross-site browser request.'},403);
@@ -643,8 +643,15 @@ export async function handleReviewMcp(request,env,ctx,isOwner){
  const id=a?.id??null;
  const reply=result=>rOk({jsonrpc:'2.0',id,result});
  if(a?.jsonrpc!=='2.0')return rOk({jsonrpc:'2.0',id,error:{code:-32600,message:'Invalid Request'}},400);
- if(a.method==='server/discover')return reply({supportedVersions:['2026-07-28'],capabilities:{tools:{}}});
- if(a.method==='initialize')return reply({protocolVersion:a.params?.protocolVersion==='2025-06-18'?'2025-06-18':'2026-07-28',capabilities:{tools:{}},serverInfo:{name:'ownrefine',version:'1.0.0'}});
+ const mcpServerInfo={
+  name:'ownrefine',version:'1.0.0',
+  icons:[{src:icon,mimeType:'image/svg+xml',sizes:['any']}]
+ };
+ if(a.method==='server/discover')return reply({
+  resultType:'complete',supportedVersions:['2026-07-28'],capabilities:{tools:{}},
+  _meta:{'io.modelcontextprotocol/serverInfo':mcpServerInfo},ttlMs:3600000,cacheScope:'private'
+ });
+ if(a.method==='initialize')return reply({protocolVersion:a.params?.protocolVersion==='2025-06-18'?'2025-06-18':'2026-07-28',capabilities:{tools:{}},serverInfo:mcpServerInfo});
  if(a.method==='notifications/initialized')return new Response(null,{status:202});
  if(a.method==='tools/list')return reply({tools:[...reviewTools,...projectTools,...projectReadTools]});
  if(a.method==='ping')return reply({});

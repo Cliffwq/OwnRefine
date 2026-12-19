@@ -1,4 +1,6 @@
 export default {
+  "Go to PDF destination": "跳转到 PDF 内部位置",
+  "PDF link destination is unavailable": "PDF 链接目标不可用",
   "Open sidebar (B)": "展开侧栏 (B)",
   "Open sidebar": "展开侧栏",
   "Compilation details": "排版信息",

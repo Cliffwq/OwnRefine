@@ -3,6 +3,7 @@ import {counted,tr,locale,english,localError,formatName,compileTiming} from './i
 import {decodeEnvelope} from './bytes.mjs';
 import {classifyOutline,closestPreceding} from './outline-navigation.mjs';
 import {installRailResize} from './rail-resize.mjs';
+import {pdfLinkHotspots,resolvePdfDestination} from './pdf-links.mjs';
 import {createSharpViewport} from './sharp-viewport.mjs';
 import {startOnlineProof} from './cloud.mjs';
 import {distributeOldText} from './revision-labels.mjs';
@@ -374,13 +375,48 @@ function markOpening(node,p){
  node.dataset.parseMs=String(Math.round(p.documentReadyAt-p.parserStartedAt));node.dataset.afterParserMs=String(Math.round(p.afterParserMs));
  node.dataset.current=String(!!p.current);
 }
+// Preserve the rendered PDF's existing link appearance. The hotspots only
+// supply interaction and are discarded with the page's other transient layers.
+async function renderPdfLinks(p,page,viewport,sourceDoc,stale){
+  const annotations=await page.getAnnotations({intent:'display'});
+  if(stale())return;
+  const links=pdfLinkHotspots(annotations,viewport);
+  if(!links.length)return;
+  const host=make('div','pdf-link-layer');
+  for(const {url,dest,rect:[x,y,w,h]} of links){
+    const a=make('a','pdf-link');
+    Object.assign(a.style,{left:(x*100)+'%',top:(y*100)+'%',width:(w*100)+'%',height:(h*100)+'%'});
+    a.draggable=false;
+    if(url){
+      a.href=url;a.target='_blank';a.rel='noopener noreferrer';
+      a.title=url;a.setAttribute('aria-label',url);
+    }else{
+      a.href='#';a.title=tr('Go to PDF destination');a.setAttribute('aria-label',a.title);
+      a.onclick=async e=>{
+        e.preventDefault();
+        const target=await resolvePdfDestination(sourceDoc,dest);
+        // Never navigate a replacement proof if the old link resolves late.
+        if(doc!==sourceDoc||!a.isConnected)return;
+        if(!target){toast(tr('PDF link destination is unavailable'));return}
+        go(target.page,target.y,.09,false);
+        const sheet=pages[target.page-1],max=stage.scrollWidth-stage.clientWidth;
+        if(target.x!==null&&max>0){
+          const offset=sheet.el.getBoundingClientRect().left-stage.getBoundingClientRect().left+stage.scrollLeft-stage.clientLeft;
+          stage.scrollLeft=revisionScrollLeft(stage.scrollLeft,stage.clientWidth,offset,sheet.scale||scale,target.x,0,max);
+        }
+      };
+    }
+    host.append(a);
+  }
+  p.el.append(host);
+}
 async function render(p){
   if(p.done||p.busy||!doc)return;
   p.busy=true;renders++;
-  const key=p.key, gen=generation;
+  const key=p.key, gen=generation, sourceDoc=doc;
   const stale=()=>key!==p.key||gen!==generation;
   try{
-    const fetchStarted=performance.now(),page=await doc.getPage(p.num);if(stale())return;
+    const fetchStarted=performance.now(),page=await sourceDoc.getPage(p.num);if(stale())return;
     const drawStarted=performance.now();
     p.page=page;
     const viewport=page.getViewport({scale:p.scale||scale});
@@ -402,6 +438,7 @@ async function render(p){
     const text=new PDF.TextLayer({textContentSource:page.streamTextContent(),container:layer,viewport});
     p.textTask=text;
     await text.render();
+    if(!stale())await renderPdfLinks(p,page,viewport,sourceDoc,stale);
   }catch(e){
     if(stale()||/cancel|abort/i.test(String(e)))return;
     console.warn('Page '+p.num,e);
@@ -778,7 +815,7 @@ document.addEventListener('touchstart',e=>{
   if(e.cancelable)e.preventDefault();hide(get('quoteTools'));return;
  }
  clearTouch();
- if(!target.closest('.sheet')||!target.closest('.textLayer,.mark'))return;
+ if(!target.closest('.sheet')||!target.closest('.textLayer,.mark,.pdf-link'))return;
  document.body.classList.add('proof-touch');
  const layer=target.closest('.sheet').querySelector('.textLayer');if(!layer)return;
  const g={id:t.identifier,x:t.clientX,y:t.clientY,boxes:new WeakMap(),dx:0,dy:0,index:1,active:false,touch:true};
@@ -904,12 +941,12 @@ document.addEventListener('mousedown',e=>{
   // Leave touch, context menus, and the browser's multi-click word selection alone.
   if(e.button!==0||e.detail!==1||e.altKey||e.ctrlKey||e.metaKey||
     (proofPointerType&&proofPointerType!=='mouse')||e.sourceCapabilities?.firesTouchEvents)return;
-  const mark=e.target.closest('.mark');
-  const layer=e.target.closest('.textLayer')||mark?.closest('.sheet')?.querySelector('.textLayer');
+  const mark=e.target.closest('.mark'), link=e.target.closest('.pdf-link');
+  const layer=e.target.closest('.textLayer')||(mark||link)?.closest('.sheet')?.querySelector('.textLayer');
   if(!layer)return;
   const boxes=new WeakMap(), point=localCaret(layer,e.clientX,e.clientY,boxes,null,true);
   if(!point){
-    if(!mark){e.preventDefault();getSelection().removeAllRanges()}
+    if(!mark&&!link){e.preventDefault();getSelection().removeAllRanges()}
     return;
   }
   e.preventDefault();
@@ -933,9 +970,17 @@ document.addEventListener('mouseup',e=>{if(e.button===0)finishProofSelection(e)}
 document.addEventListener('pointercancel',finishProofSelection);
 addEventListener('blur',finishProofSelection);
 document.addEventListener('click',e=>{
-  if(!suppressMarkClick)return;
-  suppressMarkClick=false;
-  if(e.target.closest('.mark')){e.preventDefault();e.stopImmediatePropagation()}
+  const mark=e.target.closest('.mark'), link=e.target.closest('.pdf-link');
+  const dragged=suppressMarkClick;suppressMarkClick=false;
+  if((mark||link)&&dragged||link&&e.detail!==0&&(e.shiftKey||touchDOMRange()||!getSelection().isCollapsed)){
+    e.preventDefault();e.stopImmediatePropagation();return;
+  }
+  // A plain click on an overlapping revision still opens its detail. Ctrl/Cmd
+  // click follows the underlying PDF link; links are also keyboard-focusable.
+  if(mark&&(e.ctrlKey||e.metaKey)){
+    const underlying=document.elementsFromPoint(e.clientX,e.clientY).find(n=>n.matches('.pdf-link'));
+    if(underlying){e.preventDefault();e.stopImmediatePropagation();underlying.click()}
+  }
 },true);
 document.addEventListener('selectionchange',refreshQuote);
 

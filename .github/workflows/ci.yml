@@ -16,6 +16,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: node --test qa/*.test.mjs tools/sites-smoke.test.mjs
+      - run: node --test qa/*.test.mjs tools/sites-smoke.test.mjs selfhost/project-delete.test.mjs
       - run: npm run build
       - run: npm run build:selfhost

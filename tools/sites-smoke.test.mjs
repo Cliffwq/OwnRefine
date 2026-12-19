@@ -1,10 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {createHash,randomUUID} from 'node:crypto';import {fixture} from '../qa/fixture-db.mjs';
 const sha=b=>createHash('sha256').update(b).digest('hex');
-test('blank database through all eight paper tools (JSON-RPC), including staging the annotated replacement',async t=>{
+test('blank database through all nine paper tools (JSON-RPC), including staging the annotated replacement',async t=>{
  const f=await fixture(t); const json=async r=>{r=await r;assert.ok(r.ok, String(r.status));return r.json()};
  const call=async(name,args={})=>{const r=(await json(f.rpc('tools/call',{name,arguments:args}))).result;assert.equal(r.isError,undefined,JSON.stringify(r.content));return r.structuredContent};
  const protocols=(await json(f.rpc('server/discover',{}))).result;assert.ok(protocols.supportedVersions.includes('2026-07-28'));
- const names=(await json(f.rpc('tools/list',{}))).result.tools;assert.equal(names.length,8);assert.ok(names.every(x=>x.inputSchema.type==='object'));
+ const names=(await json(f.rpc('tools/list',{}))).result.tools;assert.equal(names.length,9);assert.ok(names.every(x=>x.inputSchema.type==='object'));
  const empty=await call('paper_review_list');assert.equal(empty.projects.length,0);
  const p=randomUUID(),path='main.tex',b=Buffer.from('\\documentclass{article}\n\\begin{document}\nSynthetic old phrase.\n\\end{document}\n');
  assert.equal((await call('paper_project_create',{request_id:p,title:'Disposable smoke project'})).project.id,p);
@@ -26,4 +26,6 @@ test('blank database through all eight paper tools (JSON-RPC), including staging
  const original=await call('paper_review_source',{...keys,path});assert.match(original.text,/Synthetic old phrase/);
  const reply=await call('paper_review_submit',{...keys,stamp:claim.batch.stamp,replacements:[{path,before:'Synthetic old phrase',after:'Synthetic new phrase',notes:[n]}]});
  assert.equal(reply.batch.status,'staged');assert.match(f.snapshot(p).files[0].text,/Synthetic old phrase/);
+ const deleted=await call('paper_project_delete',{project_id:p,confirm_title:'Disposable smoke project'});
+ assert.equal(deleted.storage_clean,true);assert.equal((await call('paper_review_list')).projects.length,0);assert.equal(f.snapshot(p).objects.length,0);
 });

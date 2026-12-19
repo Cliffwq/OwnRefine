@@ -76,6 +76,7 @@ If the tools are missing, select the connected plugin in a new chat. Check the i
 | List projects or inspect a batch | `paper_review_list` |
 | Read the current tree or text without claiming a batch | `paper_project_files`, `paper_project_read` |
 | Create a project and import files | `paper_project_create`, `paper_project_upload` |
+| Permanently delete an explicitly authorized project | `paper_project_delete` |
 | Claim an authorized batch, read its frozen source and submit exact replacements | `paper_review_claim`, `paper_review_source`, `paper_review_submit` |
 
 Omit `path` to read the main file. For longer UTF-8 files (up to 4 MiB), use `first_line` and `line_count`. Each call allows up to 400 lines and 36,000 characters. Reduce the range for long paragraphs. Check the ETag and source version between reads. A submission marked `staged` still needs the browser to compile it. Verify `applied` before reporting success.

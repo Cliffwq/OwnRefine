@@ -1,0 +1,15 @@
+*
+!Dockerfile
+!package.json
+!client/
+!client/**
+!src/
+!src/*.mjs
+!drizzle/
+!drizzle/*.sql
+!selfhost/
+!selfhost/app.mjs
+!selfhost/data.mjs
+!selfhost/http.mjs
+!selfhost/browser-tex-engine.mjs
+!selfhost/tex-service.mjs

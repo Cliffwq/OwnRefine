@@ -116,10 +116,10 @@ test('archive highlights, first change, latest versus older proof and inline con
  const advance=()=>f.sql.prepare('UPDATE projects SET sourceVersion=sourceVersion+1 WHERE id=?').run(project.id);
  const before=await publish();advance();
  const result=await publish({annotationRevision:{batch,count:1},diff:[
-  {kind:'replace',old:'Named destination',new:'Named',marks:[[1,72,86,130,19,18]]},
-  {kind:'replace',old:'Explicit destination is longer',new:'Explicit',marks:[[3,72,158,160,19,18]]}
+  {kind:'replace',noteId,old:'Named destination',new:'Named',marks:[[1,72,86,130,19,18]]},
+  {kind:'replace',noteId,old:'Explicit destination is longer',new:'Explicit',marks:[[3,72,158,160,19,18]]}
  ]});
- const note={id:noteId,proof:before.id,first:2,last:2,rects:[[2,72/612,86/792,130/612,19/792]],quote:'Named destination Explicit destination is longer',text:'Check both changes'};
+ const note={id:noteId,proof:before.id,first:2,last:2,rects:[[2,72/612,86/792,130/612,19/792]],quote:'Unrelated selection',text:'Check both changes'};
  f.sql.prepare("INSERT INTO annotation_batches(id,project,path,status,notes,baseProof,resultProof,created,updated) VALUES(?,?,'main.tex','applied',?,?,?,?,?)")
   .run(batch,project.id,JSON.stringify([note]),before.id,result.id,1,1);
  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true});
@@ -131,16 +131,22 @@ test('archive highlights, first change, latest versus older proof and inline con
  await open();
  await click('#page-1 .mark');
  assert.equal(await page.locator('.change-detail-row.current-change').count(),1);
+ await click('#tab-outline');
+ await click('#page-1 .mark .old');
+ assert.equal(await page.locator('.current-change').getAttribute('data-change-detail'),'text-0');
  for(const width of [1200,950]){
+
   await page.setViewportSize({width,height:800});
   await page.waitForFunction(()=>{
    const rect=s=>document.querySelector(s).getBoundingClientRect();
-   return rect('#stage').bottom===innerHeight&&rect('#locator').bottom<=rect('.control').top&&
+   const note=rect('.current-change .change-detail-note'),jump=rect('.current-change .change-detail-jump');
+   return note.left>=jump.right&&note.top<jump.bottom&&rect('#stage').bottom===innerHeight&&rect('#locator').bottom<=rect('.control').top&&
     rect('#locator').height>0&&rect('#foot').bottom<=innerHeight&&rect('#foot').top>=rect('.actions').bottom;
   });
  }
  async function follow(latest){
-  await click('#tab-annotations');await click('.annot-archive summary');await click('.annot-main');
+  if(latest)await click('.current-change .change-detail-note');
+  else{await click('#tab-annotations');await click('.annot-archive summary');await click('.annot-main');}
   await page.locator('.archived-show-revision').waitFor();
   await click('#tab-outline');await click('.archived-annotation-layer .annotation-mark');
   await page.locator('.annot-card.selected').waitFor();

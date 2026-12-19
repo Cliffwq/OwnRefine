@@ -116,7 +116,16 @@ function switchTab(t){
           const row=make('div','change-detail-row');
           row.dataset.changeDetail=location.id;
           const jump=make('button','change-detail-jump',`${k+1}. ${tr(location.label)}${tr(', p. ')}${location.rect[0]}${tr('pageSuffix')}`);jump.type='button';
-          jump.onclick=()=>{if(curEdit!==i)selectChange(i);revisionCursor.visit(location.id);};row.append(jump);
+          jump.onclick=()=>{if(curEdit!==i)selectChange(i);revisionCursor.visit(location.id);};
+          const head=make('div','change-detail-head');head.append(jump);row.append(head);
+          if(batch?.batch&&location.item){
+            const note=make('button','change-detail-note',tr('Related note'));note.type='button';
+            note.onclick=async()=>{
+              if(await online.focusNote(batch.batch,null,location,()=>row.isConnected)===false)
+                toast(tr('No unique note found for this change.'));
+            };
+            head.append(note);
+          }
           const span=location.item;
           if(!span)row.append(make('p','change-asset',location.path));
           else if(span.kind==='format')row.append(make('p','change-after',span.format?formatName(span.format)+(tr('colonSeparator'))+span.new:span.new));
@@ -269,14 +278,7 @@ function insertMarks(p){
     Object.assign(b.style,{left:(x/p.w*100)+'%',top:(y/p.h*100)+'%',width:(w/p.w*100)+'%',height:(h/p.h*100)+'%'});
     b.title=edit.kind==='format'?(formatName(edit.format)||tr('Formatting'))+(tr('colonSeparator'))+edit.new:[edit.old&&tr('Original: ')+edit.old,edit.new&&tr('Revised: ')+edit.new].filter(Boolean).join('\n');
     b.setAttribute('aria-label',b.title);
-    b.onclick=async e=>{
-      const batch=data.annotationRevision?.batch;
-      if(batch&&(edit.kind==='delete'||e.target.closest('.old'))){
-        const location=data.diff[0].locations.find(l=>l.id===id);
-        if(location&&await online.focusNote(batch,null,location,()=>b.isConnected)!==false)return;
-      }
-      openReview(0,id);
-    };
+    b.onclick=()=>openReview(0,id);
     if(!labelsByEdit.has(edit))labelsByEdit.set(edit,/^(delete|format)$/.test(edit.kind)?new Map():distributeOldText(edit.old,edit.marks,oldWidth));
     const part=labelsByEdit.get(edit).get(k);
     if(edit.old&&edit.kind!=='format'&&(!labelsByEdit.get(edit).size||part?.complete===false)){

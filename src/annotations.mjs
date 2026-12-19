@@ -259,27 +259,50 @@ async function readSource(x,p,b,path,line,limit){
  await sameBase(x,p,b);
  return {path,etag:f.etag,firstLine:line,lastLine:Math.min(lines.length,line-1+limit),totalLines:lines.length,text:body};
 }
+// PDF comparison may split one source edit or merge adjacent edits. Only
+// attribute a visible fragment when the source evidence has one owner.
+function reviewDiffLinks(diff,replacements){
+ const clean=s=>typeof s==='string'?s.normalize('NFKC').replace(/[\s{}\u00ad\u200b]/gu,''):'';
+ const sources=replacements.map(r=>({before:clean(r.before),after:clean(r.after),ids:r.notes}));
+ const owners=new Set(sources.flatMap(r=>r.ids));
+ return diff.map(item=>{
+  if(!item||typeof item!=='object')return item;
+  const {noteId:ignored,...out}=item;
+  const old=clean(item.old), revised=clean(item.new);
+  if(owners.size===1)return {...out,noteId:[...owners][0]};
+  if(!old&&!revised)return out;
+  const ids=new Set();
+  for(const r of sources){
+   if(old&&!r.before.includes(old)||revised&&!r.after.includes(revised))continue;
+   if(old===revised&&r.before===r.after)continue;
+   if(old.length+revised.length<6&&(old!==r.before||revised!==r.after))continue;
+   for(const id of r.ids)ids.add(id);
+  }
+  if(ids.size)out.noteId=ids.size===1?[...ids][0]:null;
+  return out;
+ });
+}
 function shapePlan(b,changes){
  if(!Array.isArray(changes)||changes.length<1||changes.length>60)rFail(400,'Submit 1–60 exact replacements.');
  const ids=new Set(JSON.parse(b.notes).map(n=>n.id)), covered=new Set(), paths=new Set();
  const replacements=changes.map(v=>{
-  if(!rEditable(v?.path)||!rText(v.before,1,8000)||typeof v.after!=='string'||v.after.length>15000||/\x00/.test(v.after)||
-     !Array.isArray(v.notes)||!v.notes.length||v.notes.some(n=>!ids.has(n)))rFail(400,'Each replacement needs a file, unique original text, replacement and note IDs.');
-  v.notes.forEach(n=>covered.add(n));paths.add(v.path);return {path:v.path,before:v.before,after:v.after,notes:[...new Set(v.notes)]};
+  if(!Array.isArray(v?.notes)||v.notes.length!==1||!ids.has(v.notes[0]))rFail(400,'Each replacement must reference exactly one note from this batch.');
+  if(!rEditable(v?.path)||!rText(v.before,1,8000)||typeof v.after!=='string'||v.after.length>15000||/\x00/.test(v.after))rFail(400,'Each replacement needs a file, unique original text, replacement and note IDs.');
+  covered.add(v.notes[0]);paths.add(v.path);return {path:v.path,before:v.before,after:v.after,notes:[v.notes[0]]};
  });
  if(covered.size!==ids.size)rFail(400,'Some annotations have no corresponding edits. Partial submissions are not allowed.');
  if(paths.size>16)rFail(413,'A batch can edit up to 16 text files.');
  if(rEnc.encode(JSON.stringify(replacements)).length>116000)rFail(413,'The patch is too large. Keep only the context needed to locate the edits.');
  return {paths,replacements};
 }
-async function materialize(x,p,paths,changes){
+async function materialize(x,p,paths,changes,links){
  const result=[];
  for(const path of paths){
   const f=await rFile(x,p,path);
   if(!f||f.bytes>1048576)rFail(409,'Editable source not found: '+path);
   const o=await x.bucket.get(f.key);if(!o)rFail(409,'Source changed: '+path);
   let bytes;
-  try{bytes=reviseText(path,await new Response(o.body).arrayBuffer(),changes)}catch(e){rFail(409,e.message)}
+  try{bytes=reviseText(path,await new Response(o.body).arrayBuffer(),changes,links)}catch(e){rFail(409,e.message)}
   if(bytes.byteLength>1048576)rFail(413,'Patched source is too large: '+path);
   result.push({f,bytes,sha:await rHashes(bytes)});
  }
@@ -327,7 +350,7 @@ async function commitReview(x,p,b,r){
     !Array.isArray(meta?.pages)||!meta.pages.length||meta.pages.length>1000||meta.pages.some(page=>!Array.isArray(page)||page.length!==2||page.some(v=>typeof v!=='number'||!(v>0&&v<20000)))||
     !Array.isArray(meta.diff)||!Array.isArray(hashes))rFail(400,'Invalid annotated PDF or layout metadata.');
  await sameBase(x,p,b);
- const plan=JSON.parse(b.plan), work=await materialize(x,p,plan.files.map(f=>f.path),plan.replacements);
+ const plan=JSON.parse(b.plan), links=[], work=await materialize(x,p,plan.files.map(f=>f.path),plan.replacements,links);
  if(hashes.length!==work.length||work.some(({f,sha})=>!plan.files.some(k=>k.path===f.path&&k.etag===f.etag&&k.sha===sha)||!hashes.some(k=>k?.path===f.path&&k.sha===sha)))
   rFail(409,'The compiled files differ from the staged patch. No files were written.');
  const prior=await rProof(x,p,b.baseProof);
@@ -339,7 +362,8 @@ async function commitReview(x,p,b,r){
  if(!previous)rFail(409,'Baseline proof record not found.');
  const prevCount=(await new Response(previous.body).json()).pages.length;
  const obj={...meta,id,path:b.path,sourceVersion:version,updated:now,pdfHash:await rHashes(pdfBytes),prev:true,prevCount,
-   annotationRevision:{batch:b.id,count:JSON.parse(b.notes).length}};
+   diff:reviewDiffLinks(meta.diff,plan.replacements),
+   annotationRevision:{batch:b.id,count:JSON.parse(b.notes).length,links}};
  delete obj.state;
  const jsonBytes=rEnc.encode(JSON.stringify(obj));
  const pdfKey=rProofKey(p,id,'.pdf'), metaKey=rProofKey(p,id,'.json'), stateKey=rProofKey(p,id,'.state'), size=pdfBytes.byteLength+jsonBytes.byteLength+(state?.byteLength??0);
@@ -535,7 +559,7 @@ const reviewTools=[
  {name:'paper_review_list',title:'List private projects and annotations',annotations:{readOnlyHint:true},...rSchemas('Read only, for the owner. Omit arguments to list projects. Provide project_id and optionally path to inspect the current batch, full annotations and recent completed batches.',['project_id','path'],[])},
  {name:'paper_review_claim',title:'Claim an annotation batch',annotations:{readOnlyHint:false},...rSchemas('Use only when the owner explicitly asks in this conversation to process this batch. Locks the batch and returns all annotations, the baseline and a list of readable sources. Leaves the manuscript unchanged.',['project_id','batch_id','stamp'],['project_id','batch_id','stamp'])},
  {name:'paper_review_source',title:'Read a source from the batch baseline',annotations:{readOnlyHint:true},...rSchemas('Read only. Read a source file from the frozen baseline of a claimed batch. Check the returned line count and request additional ranges as needed.',['project_id','batch_id','path'],['project_id','batch_id','path'],{first_line:{type:'integer',minimum:1},line_count:{type:'integer',minimum:1,maximum:400}})},
- {name:'paper_review_submit',title:'Submit a patch for the entire batch',annotations:{readOnlyHint:false},...rSchemas('Use only when the owner explicitly requests edits for this batch. Submit exact source replacements covering every annotation. Source files remain unchanged until the new proof compiles successfully. The browser with this project open compiles and verifies the patch and publishes all edits as one revision. Read the batch status again. Only applied means complete.',['project_id','batch_id','stamp'],['project_id','batch_id','stamp','replacements'],{replacements:{type:'array',minItems:1,maxItems:60,items:{type:'object',properties:{path:{type:'string'},before:{type:'string'},after:{type:'string'},notes:{type:'array',items:{type:'string'},minItems:1}},required:['path','before','after','notes'],additionalProperties:false}}})},
+ {name:'paper_review_submit',title:'Submit a patch for the entire batch',annotations:{readOnlyHint:false},...rSchemas('Use only when the owner explicitly requests edits for this batch. Submit exact source replacements covering every annotation. Put exactly one relevant annotation ID in each replacement’s notes array. Reuse that ID across all edits for the same annotation. Split changes for different annotations into separate non-overlapping replacements. Source files remain unchanged until the new proof compiles successfully. The browser with this project open compiles and verifies the patch and publishes all edits as one revision. Read the batch status again. Only applied means complete.',['project_id','batch_id','stamp'],['project_id','batch_id','stamp','replacements'],{replacements:{type:'array',minItems:1,maxItems:60,items:{type:'object',properties:{path:{type:'string'},before:{type:'string'},after:{type:'string'},notes:{type:'array',description:'Exactly one annotation ID. The same ID may appear in multiple replacements.',items:{type:'string'},minItems:1,maxItems:1}},required:['path','before','after','notes'],additionalProperties:false}}})},
 ];
 async function callReviewTool(name,a,x){
  if(!a||typeof a!=='object')rFail(400,'Select a valid project.');

@@ -36,5 +36,6 @@ test('tracked text uses English outside the Chinese README and i18n',t=>{
 test('new-project placeholder is generic in both languages',()=>{
  const html=readFileSync(new URL('../client/index.html',import.meta.url),'utf8');
  assert.match(html,/<input id="projectName"[^>]*placeholder="Enter project name"/);
+ assert.match(html,/<a[^>]*id="download"[^>]*download="proof\.pdf"/);
  assert.equal(zh['Enter project name'],'\u8bf7\u8f93\u5165\u9879\u76ee\u540d\u79f0');
 });

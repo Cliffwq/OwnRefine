@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import {classifyOutline,closestPreceding,extractOutline,missingTexDestinations} from '../client/outline-navigation.mjs';
 
 const pages=Array.from({length:29},()=>[612,792]);
-const intro=[1,'Introduction',1,80], ai=[1,'AI at the OR/OM Boundary',23,100],
- sub=[2,'Application Topics Referencing AI Research',24,120], gen=[2,'The Entry of Generative AI',26,140],
- conclusion=[1,'Conclusions',28,100], ghost=[1,'Construction of Our Database.',1,0], manual=[1,'Back to introduction',1,80];
+const intro=[1,'Introduction',1,80], ai=[1,'Transit Service Analysis',23,100],
+ sub=[2,'Passenger Waiting Times',24,120], gen=[2,'Holding Policy Results',26,140],
+ conclusion=[1,'Conclusions',28,100], ghost=[1,'Simulation Settings.',1,0], manual=[1,'Back to introduction',1,80];
 const at=r=>1000*r[2]+r[3];
-test('cached 29-page proof: a trailing target at page one is not a sixth chapter or a scroll candidate',()=>{
+test('synthetic multipage proof: a trailing target at page one is not a sixth chapter or a scroll candidate',()=>{
  const cached=[intro,ai,sub,gen,conclusion,ghost,manual];
  const plan=classifyOutline(cached,pages);
  assert.deepEqual(plan.sections,[intro,ai,sub,gen,conclusion]);assert.deepEqual(plan.links,[ghost,manual]);

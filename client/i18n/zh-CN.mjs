@@ -79,7 +79,7 @@ export default {
   "Storage used": "项目合计",
   "Includes project files and retained PDF proofs": "包括项目文件及保留的 PDF 校样",
   "Project name": "项目名称",
-  "e.g. OR Paper Dataset": "例如 OR Paper Dataset",
+  "Enter project name": "请输入项目名称",
   "This name appears in the project list and sidebar. Your paper title stays the same.": "这是显示在项目列表和侧栏的名称，不会修改论文标题。",
   "Save": "保存",
   "Edit source": "编辑源文件",

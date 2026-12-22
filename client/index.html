@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="preload" href="./vendor/source-sans-3/SourceSans3.ttf" as="font" type="font/ttf" crossorigin>
+<script src="./theme.js"></script>
+<title>OwnRefine</title>
+<script type="module" src="./opening.mjs" async></script>
+<link rel="modulepreload" href="./vendor/pdf.min.mjs">
+<link rel="modulepreload" href="./bytes.mjs">
+<link rel="modulepreload" href="./cloud.mjs">
+<link rel="modulepreload" href="./rail-resize.mjs">
+<link rel="modulepreload" href="./sharp-viewport.mjs">
+<link rel="modulepreload" href="./annotations-ui.mjs">
+<link rel="modulepreload" href="./review-patch.mjs">
+<link rel="modulepreload" href="./source-cache.mjs">
+<link rel="modulepreload" href="./revision-labels.mjs">
+<link rel="modulepreload" href="./revision-navigation.mjs">
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./proof.css">
+<link rel="stylesheet" href="./online.css">
+<link rel="stylesheet" href="./rail-files.css">
+<link rel="modulepreload" href="./i18n/zh-CN.mjs">
+<script type="module" src="./app.mjs"></script>
+<link rel="stylesheet" href="./theme.css">
+</head>
+<body data-screen="portal">
+<svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<symbol id="panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/></symbol>
+<symbol id="prev" viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></symbol>
+<symbol id="next" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
+<symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+<symbol id="pdfdownload" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
+<symbol id="warn" viewBox="0 0 24 24"><path d="M10.2 4.8a2 2 0 0 1 3.6 0l7.6 13A2.1 2.1 0 0 1 19.6 21H4.4a2.1 2.1 0 0 1-1.8-3.2z"/><path d="M12 9v5m0 3h.01"/></symbol>
+<symbol id="replaceFile" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5M5 8a7.5 7.5 0 0 1 13-2l2 3M19 16a7.5 7.5 0 0 1-13 2l-2-3"/></symbol>
+<symbol id="x" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+<symbol id="tick" viewBox="0 0 24 24"><path d="m5 12 4.5 4.8L20 6"/></symbol>
+<symbol id="page" viewBox="0 0 24 24"><path d="M6 3H15L19 7V21H5V3ZM14 3V8h5M8 12h7M8 16h5"/></symbol>
+<symbol id="annotationIcon" viewBox="0 0 24 24"><path d="M20 11a7.5 7.5 0 0 1-7.5 7.5H9l-4 3v-5.6A7.5 7.5 0 0 1 12.5 3.5H13A7 7 0 0 1 20 11Z"/><path d="M9 10h6m-6 3h4"/></symbol>
+<symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M5 16H4V3h11v2"/></symbol>
+</svg>
+<button id="railToggle" title="Open sidebar (B)" aria-label="Open sidebar" aria-controls="rail"><svg><use href="#panel"/></svg></button>
+<section id="diagnostics" class="popup" hidden aria-label="Compilation details">
+  <div class="popup-head"><strong>Compilation details</strong><button id="closeInfo" aria-label="Close"><svg><use href="#x"/></svg></button></div>
+  <div id="info"></div>
+  <div class="extra-compile"><button type="button" id="forceCompile" title="Run LaTeX even if nothing changed">Force recompile</button><small>Run LaTeX even when the source files are unchanged.</small></div>
+</section>
+<section id="workspace">
+  <button id="veil" aria-label="Close sidebar" hidden></button>
+  <aside id="rail">
+    <div class="reader-brand">
+      <img class="own-mark" src="./ownrefine-icon.svg" alt="OwnRefine" width="40" height="40">
+      <button type="button" id="projectSwitch" aria-controls="projectMenu" aria-expanded="false"><span class="project-title-box"><span id="projectTitle"></span></span><svg aria-hidden="true"><use href="#down"/></svg></button>
+      <button id="railClose" title="Close sidebar (B)" aria-label="Close sidebar"><svg><use href="#panel"/></svg></button>
+    </div>
+    <nav>
+      <button id="tab-outline" aria-pressed="true">Outline</button>
+      <button id="tab-figures" aria-pressed="false">Figures</button>
+      <button id="tab-diff" aria-pressed="false">Changes <span id="badge">0</span></button>
+      <button id="tab-annotations" aria-pressed="false">Notes <span id="annotationBadge" data-positive="false">0</span></button>
+      <button id="tab-files" aria-pressed="false">Files</button>
+      <button id="tab-settings" aria-pressed="false">Settings</button>
+    </nav>
+    <div class="scroller" id="sideContent"></div>
+    <section id="readerTools" aria-label="Reader controls">
+      <div id="locator" role="group" aria-label="Changes in this revision" hidden><button id="prevChange" type="button" title="Previous change (K)" aria-label="Previous change" aria-keyshortcuts="K"><svg aria-hidden="true"><use href="#up"/></svg></button><button id="whichChange" type="button" aria-live="polite" title="View this revision"></button><button id="nextChange" type="button" title="Next change (J)" aria-label="Next change" aria-keyshortcuts="J"><svg aria-hidden="true"><use href="#down"/></svg></button></div>
+  <div class="control" aria-label="Pages and zoom">
+      <div class="page-control">
+    <button id="prevPage" title="Previous page" aria-label="Previous page"><svg><use href="#prev"/></svg></button>
+    <label class="counter"><input type="text" id="number" inputmode="numeric" value="1" aria-label="Page number" autocomplete="off"><span>/</span><span id="total">…</span></label>
+    <button id="nextPage" title="Next page" aria-label="Next page"><svg><use href="#next"/></svg></button>
+      </div>
+      <div class="zoom-control">
+    <button id="less" title="Zoom out" aria-label="Zoom out"><svg><use href="#minus"/></svg></button>
+    <label class="zoom"><span id="percent">Fit width</span><svg><use href="#down"/></svg>
+      <select id="zoom" aria-label="Zoom"><option value="fit">Fit to width</option><option value="page">Fit page</option><option value="0.75">75%</option><option value="1">100%</option><option value="1.25">125%</option><option value="1.5">150%</option><option value="2">200%</option><option value="2.5">250%</option><option value="3">300%</option></select>
+    </label>
+    <button id="more" title="Zoom in" aria-label="Zoom in"><svg><use href="#plus"/></svg></button>
+      </div>
+    </div>
+    <div class="actions" aria-label="Proof controls">
+    <button id="compile" type="button" title="Generate a PDF from the current project files">Compile</button>
+    <button id="mode" role="switch" aria-checked="true" title="Hide changes (D)"><span class="switch"></span>Changes</button>
+    <a class="dl" id="download" aria-label="Download clean PDF" title="Download clean PDF" download="proof.pdf"><svg><use href="#pdfdownload"/></svg><span>PDF</span></a>
+  </div>
+    </section>
+    <button id="foot" type="button" title="View compilation details and warnings" aria-expanded="false" aria-controls="diagnostics"><svg aria-hidden="true"><use href="#page"/></svg><span class="foot-info"><span id="footText">Loading PDF</span>
+      <span class="foot-state"><span class="dot" aria-hidden="true"></span><span id="syncLabel" role="status">Connecting</span></span></span><svg aria-hidden="true"><use href="#next"/></svg></button>
+  </aside>
+  <div id="railResize" role="separator" aria-label="Resize sidebar" aria-orientation="vertical" aria-controls="rail" tabindex="0"></div>
+  <main id="stage" tabindex="0" aria-label="Paper preview">
+    <div id="paperStack"></div>
+    <div id="historyReader" class="history-reader" hidden><span id="historyLabel" role="status"></span><button type="button" id="historyReturn">Back to latest proof</button></div>
+    <div id="noProof" hidden><div class="paper-symbol"><svg><use href="#page"/></svg></div><h2>No proof yet</h2><p id="emptyProofText">Upload your files and select the main .tex file to compile.</p><button class="solid" id="emptyFiles">Open project files</button></div>
+    <div id="loading" role="status"><span></span><div id="loadText">Opening proof…</div></div>
+  </main>
+</section>
+<div id="alert" role="alert" hidden><svg><use href="#warn"/></svg><span></span><button id="showError">View details</button></div>
+<div id="quoteTools" hidden role="group" aria-label="Selected text"><button id="copyQuote" type="button"><svg><use href="#copy"/></svg>Copy text and page</button><button id="annotateQuote" type="button"><svg><use href="#annotationIcon"/></svg>Add note</button></div>
+<div role="status" id="toast" hidden></div>
+<section id="projectMenu" class="popup project-menu" hidden aria-label="Switch project"></section>
+<main id="portal">
+  <header class="portal-band">
+    <div class="own-header">
+      <span class="own-logo" role="img" aria-label="OwnRefine"><img class="own-mark" src="./ownrefine-icon.svg" alt=""><img class="own-word" src="./ownrefine-word.svg" alt=""></span>
+      <div class="preferences"><label class="own-picker"><span>Appearance</span>
+        <svg class="theme-symbol" viewBox="0 0 24 24" aria-hidden="true">
+          <g class="auto"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></g>
+          <path class="night" d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/>
+          <g class="day"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></g>
+        </svg><select data-appearance aria-label="Appearance"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+      <label class="own-picker"><span>Language</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
+        <b aria-hidden="true"></b><select data-language aria-label="Language"><option value="zh-CN" lang="zh-CN">Chinese</option><option value="en" lang="en">English</option></select></label></div>
+    </div>
+  </header>
+  <section class="portal-inner">
+    <div class="portal-head">
+      <div><h1>My papers</h1></div>
+      <button class="solid" id="newProject"><svg><use href="#plus"/></svg>New project</button>
+    </div>
+    <div class="project-search" role="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+      <input id="projectSearch" type="search" placeholder="Search projects or main files" aria-label="Search projects or main files" aria-controls="projectRows" autocomplete="off" spellcheck="false">
+      <button type="button" id="clearProjectSearch" aria-label="Clear search" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+    </div>
+    <div class="project-table">
+      <div class="project-table-head"><span>Project</span><span>Updated</span><span>PDF</span></div>
+      <div id="projectRows" role="list"><p class="portal-empty">Loading projects…</p></div>
+      <p id="projectNoMatch" class="portal-empty" role="status" hidden>No matching projects</p>
+      <footer class="usage"><span>Storage used</span><strong id="totalUsage">…</strong><span>Includes project files and retained PDF proofs</span></footer>
+    </div>
+    <div id="portalNotice" class="portal-info" role="status" hidden></div>
+  </section>
+</main>
+<dialog id="projectDialog" class="proof-dialog">
+  <form id="projectForm" class="dialog-form">
+    <div class="dialog-title"><h2 id="projectDialogTitle">New project</h2><button type="button" id="closeProjectForm" aria-label="Close"><svg><use href="#x"/></svg></button></div>
+    <label>Project name<input id="projectName" required maxlength="120" autocomplete="off" placeholder="Enter project name"></label>
+    <p id="projectFormMessage" class="dialog-help">This name appears in the project list and sidebar. Your paper title stays the same.</p>
+    <footer><button class="solid" id="saveProject" type="submit">Save</button></footer>
+  </form>
+</dialog>
+<dialog id="editSource" class="proof-dialog editor-dialog">
+  <div class="dialog-form">
+    <div class="dialog-title"><h2 id="fileLabel">Edit source</h2><button type="button" id="closeEditor" aria-label="Close"><svg><use href="#x"/></svg></button></div>
+    <textarea id="sourceText" spellcheck="false" autocomplete="off" aria-label="Source code"></textarea>
+    <footer><span id="editHint" class="dialog-help"></span><button class="solid" id="saveSource" type="button">Save and compile</button></footer>
+  </div>
+</dialog>
+<dialog id="confirmFile" class="proof-dialog">
+  <div class="dialog-form">
+    <div class="dialog-title"><h2 id="confirmTitle">Delete project file?</h2></div>
+    <p id="confirmText" class="dialog-help"></p>
+    <footer><button id="cancelFile" type="button">Cancel</button><button id="confirmAction" class="danger" type="button">Delete</button></footer>
+  </div>
+</dialog>
+<dialog id="deleteProjectDialog" class="proof-dialog" aria-labelledby="deleteProjectHeading">
+  <form id="deleteProjectForm" class="dialog-form">
+    <div class="dialog-title"><h2 id="deleteProjectHeading">Delete project permanently?</h2></div>
+    <p class="dialog-help">All source files, PDF proofs, annotations, revisions and reading history will be permanently deleted. This cannot be undone.</p>
+    <strong id="deleteProjectName" style="overflow-wrap:anywhere"></strong>
+    <label>Type the exact project name to confirm<input id="deleteProjectInput" type="text" autocomplete="off" required maxlength="120" spellcheck="false"></label>
+    <p id="deleteProjectStatus" class="dialog-help" role="status" hidden></p>
+    <footer><button id="cancelProjectDelete" type="button">Cancel</button><button id="confirmProjectDelete" class="danger" type="submit" disabled>Delete project</button></footer>
+  </form>
+</dialog>
+<dialog id="annotationDialog" class="proof-dialog annotation-dialog">
+  <form id="annotationForm" class="dialog-form">
+    <div class="dialog-title"><h2 id="annotationDialogTitle">Add note</h2></div>
+    <blockquote id="annotationSelection"></blockquote>
+    <label>Notes<textarea id="annotationText" required maxlength="2600" rows="4" placeholder="What should change here?"></textarea></label>
+    <p id="annotationHint" class="dialog-help" role="status"></p>
+    <footer><button id="cancelAnnotation" type="button">Cancel</button><button class="solid" id="saveAnnotation" type="submit">Save note</button></footer>
+  </form>
+</dialog>
+<dialog id="handoffDialog" class="proof-dialog handoff-dialog">
+  <div class="dialog-form">
+    <div class="dialog-title"><h2>Note handoff</h2><button id="closeHandoff" type="button" aria-label="Close"><svg><use href="#x"/></svg></button></div>
+    <p class="dialog-help">Tell your assistant when your notes are ready. Claiming and submitting require your approval. The source and proof update together once the entire patch compiles.</p>
+    <pre id="handoffDetails" aria-label="Notes and IDs in this batch"></pre>
+    <div class="handoff-action"><button id="claimAnnotations" type="button">Claim notes</button></div>
+    <details id="handoffRead" hidden><summary>Read source files</summary>
+      <div class="handoff-fields"><label>Source file<select id="handoffFile"></select></label><label>Start line<input id="handoffLine" type="number" min="1" value="1"></label><button type="button" id="handoffLoad">Read</button></div>
+      <p id="handoffPosition" class="dialog-help"></p><textarea id="handoffSource" rows="6" readonly aria-label="Original source"></textarea>
+    </details>
+    <details id="handoffSubmit" hidden><summary>Submit batch patch</summary>
+      <label>JSON patch<textarea id="handoffPatch" rows="6" spellcheck="false" placeholder='[{&quot;path&quot;:&quot;main.tex&quot;,&quot;before&quot;:&quot;original&quot;,&quot;after&quot;:&quot;replacement&quot;,&quot;notes&quot;:[&quot;note ID&quot;]}]'></textarea></label>
+      <div class="handoff-action"><button id="handoffApply" class="solid" type="button">Validate and compile batch</button></div>
+    </details>
+    <p id="handoffStatus" class="dialog-help" role="status"></p>
+  </div>
+</dialog>
+<input id="uploadFiles" type="file" multiple hidden>
+<input id="uploadDirectory" type="file" webkitdirectory multiple hidden>
+</body></html>

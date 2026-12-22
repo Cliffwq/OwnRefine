@@ -1,0 +1,74 @@
+name: ownrefine
+
+services:
+  app:
+    build:
+      context: .
+      target: app
+    init: true
+    restart: unless-stopped
+    depends_on:
+      tex:
+        condition: service_healthy
+    environment:
+      PROOF_ORIGIN: ${PROOF_ORIGIN:-http://127.0.0.1:8090}
+      PROOF_USER: ${PROOF_USER:-owner}
+      PROOF_PASSWORD_FILE: /run/secrets/proof_password
+      PROOF_TEX_URL: http://tex:8091
+    ports:
+      - "127.0.0.1:${PROOF_PORT:-8090}:8090"
+    secrets:
+      - proof_password
+    volumes:
+      - proof_data:/var/lib/ownrefine
+    networks:
+      - web
+      - tex_only
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 96
+    stop_grace_period: 140s
+    mem_limit: 768m
+    ulimits:
+      core: 0
+
+  tex:
+    build:
+      context: .
+      target: tex
+    init: true
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=384m,mode=1777,noexec,nosuid,nodev
+    networks:
+      - tex_only
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8091/runtime').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      start_period: 15s
+      interval: 20s
+      timeout: 3s
+      retries: 3
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1536m
+    pids_limit: 96
+    stop_grace_period: 65s
+    cpus: 2
+    ulimits:
+      core: 0
+
+networks:
+  web:
+  tex_only:
+    internal: true
+
+volumes:
+  proof_data:
+
+secrets:
+  proof_password:
+    file: ./.secrets/owner-password

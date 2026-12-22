@@ -1,0 +1,10 @@
+# Third-party components and licenses
+
+- The [PDF.js](https://github.com/mozilla/pdf.js) viewer and assets in client/vendor/ retain the original headers, version information and Apache-2.0 license in client/vendor/LICENSE.
+- Standard fonts retain LICENSE_FOXIT and LICENSE_LIBERATION. WASM image decoders and color profiles retain LICENSE_OPENJPEG, LICENSE_JBIG2, LICENSE_PDFJS_JBIG2 and ICC notices. Each component remains subject to its own license.
+- The self-hosted image installs TeX Live and dependencies from Debian at build time. Their packages and fonts retain their own notices in the image. These system packages are not redistributed in the repository.
+- The Sites installer verifies [Siglum v0.2.2](https://github.com/SiglumProject/siglum/releases/tag/v0.2.2) and the matching [npm SDK](https://www.npmjs.com/package/@siglum/engine/v/0.2.2) by SHA-256 in tools/sites_runtime.py. Recipients download the binaries directly from upstream during installation. The distribution ZIP excludes these downloads and existing Site storage. Retain the SDK’s MIT license and individual TeX Live package notices.
+- Browser compilation uses unmodified xcolor, booktabs and caption runtime archives from the public Siglum TeX Live 2026 package service. The archives retain LPPL and copyright notices in their package files. See src/tex-package-presets.mjs for SHA-256 hashes. They contain no manuscript data.
+- The repository excludes manuscripts, private templates, author assets, commercial fonts, TeX images and third-party private materials. Check the licenses for any documents, society templates and fonts you add.
+- [Source Sans 3](https://github.com/google/fonts/tree/main/ofl/sourcesans3) is distributed under the [SIL Open Font License 1.1](../client/vendor/source-sans-3/LICENSE). OwnRefine serves the original variable font locally.
+- The SVG wordmark uses [Bricolage Grotesque](https://github.com/google/fonts/tree/main/ofl/bricolagegrotesque) ExtraBold at weight 800, converted to paths. See the [SIL Open Font License 1.1](BricolageGrotesque-OFL.txt).
